@@ -1,8 +1,18 @@
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { Button, Empty, Form, Input, Select, Space, Spin, Table, Typography } from 'antd';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import {
+  ErrorAlert,
+  PageCard,
+  PageContainer,
+  PageHeaderBlock,
+  SubtleText,
+} from '../components/pageLayout';
 import { listMemoryContentTypes, listMemoryItems } from '../memory/api';
 import type { MemoryContentType, MemoryItemSummary, MemorySortBy } from '../memory/api';
 import { memoryItemPath } from '../routes/paths';
+
+const { Text } = Typography;
 
 function formatDate(value: string | null): string {
   if (!value) {
@@ -62,8 +72,7 @@ export function ContentLibraryPage() {
     void loadItems();
   }, [loadItems]);
 
-  function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function handleSearchSubmit() {
     setPage(1);
     void loadItems();
   }
@@ -81,127 +90,156 @@ export function ContentLibraryPage() {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
-    <section className="page-card">
-      <header className="page-header">
-        <div>
-          <h1>Content Library</h1>
-          <p className="page-header__subtitle">
-            Browse captured knowledge from uploads and connected integrations.
-          </p>
-        </div>
-        <Link to={memoryItemPath('upload')} className="button button--primary">
-          Upload content
-        </Link>
-      </header>
+    <PageContainer>
+      <PageCard>
+        <PageHeaderBlock
+          title="Content Library"
+          subtitle="Browse captured knowledge from uploads and connected integrations."
+          actions={
+            <Link to={memoryItemPath('upload')}>
+              <Button type="primary">Upload content</Button>
+            </Link>
+          }
+        />
 
-      <form className="filter-bar" onSubmit={handleSearchSubmit}>
-        <input
-          type="search"
-          placeholder="Search title or content"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-        <select value={contentType} onChange={(event) => setContentType(event.target.value)}>
-          <option value="">All types</option>
-          {contentTypes.map((type) => (
-            <option key={type} value={type}>
-              {type}
-            </option>
-          ))}
-        </select>
-        <input
-          type="text"
-          placeholder="Source (upload, gmail…)"
-          value={source}
-          onChange={(event) => setSource(event.target.value)}
-        />
-        <input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} />
-        <input type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} />
-        <select value={sortBy} onChange={(event) => setSortBy(event.target.value as MemorySortBy)}>
-          <option value="recent">Most recent</option>
-          <option value="content_type">Content type</option>
-          <option value="content_date">Content date</option>
-        </select>
-        <button type="submit" className="button">
-          Apply
-        </button>
-        {hasFilters ? (
-          <button type="button" className="button button--ghost" onClick={clearFilters}>
-            Clear filters
-          </button>
+        <Form layout="vertical" onFinish={handleSearchSubmit} style={{ marginTop: 24 }}>
+          <Space wrap align="start">
+            <Form.Item label="Search" style={{ marginBottom: 0 }}>
+              <Input.Search
+                placeholder="Search title or content"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onSearch={handleSearchSubmit}
+                allowClear
+                style={{ width: 240 }}
+              />
+            </Form.Item>
+            <Form.Item label="Type" style={{ marginBottom: 0 }}>
+              <Select
+                value={contentType || undefined}
+                placeholder="All types"
+                onChange={(value) => setContentType(value ?? '')}
+                allowClear
+                style={{ minWidth: 140 }}
+                options={[
+                  { value: '', label: 'All types' },
+                  ...contentTypes.map((type) => ({ value: type, label: type })),
+                ]}
+              />
+            </Form.Item>
+            <Form.Item label="Source" style={{ marginBottom: 0 }}>
+              <Input
+                placeholder="Source (upload, gmail…)"
+                value={source}
+                onChange={(event) => setSource(event.target.value)}
+                style={{ width: 180 }}
+              />
+            </Form.Item>
+            <Form.Item label="From" style={{ marginBottom: 0 }}>
+              <Input
+                type="date"
+                value={dateFrom}
+                onChange={(event) => setDateFrom(event.target.value)}
+              />
+            </Form.Item>
+            <Form.Item label="To" style={{ marginBottom: 0 }}>
+              <Input
+                type="date"
+                value={dateTo}
+                onChange={(event) => setDateTo(event.target.value)}
+              />
+            </Form.Item>
+            <Form.Item label="Sort" style={{ marginBottom: 0 }}>
+              <Select
+                value={sortBy}
+                onChange={(value) => setSortBy(value as MemorySortBy)}
+                style={{ minWidth: 160 }}
+                options={[
+                  { value: 'recent', label: 'Most recent' },
+                  { value: 'content_type', label: 'Content type' },
+                  { value: 'content_date', label: 'Content date' },
+                ]}
+              />
+            </Form.Item>
+            <Form.Item label=" " style={{ marginBottom: 0 }}>
+              <Space>
+                <Button htmlType="submit">Apply</Button>
+                {hasFilters ? <Button onClick={clearFilters}>Clear filters</Button> : null}
+              </Space>
+            </Form.Item>
+          </Space>
+        </Form>
+
+        {loading ? <Spin tip="Loading library…" style={{ marginTop: 16 }} /> : null}
+        {error ? <ErrorAlert message={error} /> : null}
+
+        {!loading && !error && items.length === 0 ? (
+          <Empty
+            description={
+              <>
+                <Typography.Title level={4}>No memory items yet</Typography.Title>
+                <SubtleText>
+                  Upload a document or connect an integration to start building your library.
+                </SubtleText>
+              </>
+            }
+            style={{ marginTop: 24 }}
+          >
+            <Link to={memoryItemPath('upload')}>
+              <Button type="primary">Upload content</Button>
+            </Link>
+          </Empty>
         ) : null}
-      </form>
 
-      {loading ? <p>Loading library…</p> : null}
-      {error ? <p className="form-error">{error}</p> : null}
-
-      {!loading && !error && items.length === 0 ? (
-        <div className="empty-state">
-          <h2>No memory items yet</h2>
-          <p>Upload a document or connect an integration to start building your library.</p>
-          <Link to={memoryItemPath('upload')} className="button button--primary">
-            Upload content
-          </Link>
-        </div>
-      ) : null}
-
-      {!loading && items.length > 0 ? (
-        <>
-          <p className="results-meta">
-            {total} item{total === 1 ? '' : 's'}
-            {hasFilters ? ' matching your filters' : ''}
-          </p>
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Title</th>
-                  <th>Type</th>
-                  <th>Source</th>
-                  <th>Date</th>
-                  <th>Links</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((item) => (
-                  <tr key={item.id}>
-                    <td>
-                      <Link to={memoryItemPath(item.id)}>{item.title}</Link>
-                    </td>
-                    <td>{item.contentType}</td>
-                    <td>{item.source}</td>
-                    <td>{formatDate(item.contentAt ?? item.createdAt)}</td>
-                    <td>{item.links.filter((link) => link.confirmed).length}</td>
-                    <td>{item.processingStatus}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="pagination">
-            <button
-              type="button"
-              className="button button--ghost"
-              disabled={page <= 1}
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
-            >
-              Previous
-            </button>
-            <span>
-              Page {page} of {totalPages}
-            </span>
-            <button
-              type="button"
-              className="button button--ghost"
-              disabled={page >= totalPages}
-              onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-            >
-              Next
-            </button>
-          </div>
-        </>
-      ) : null}
-    </section>
+        {!loading && items.length > 0 ? (
+          <>
+            <SubtleText>
+              {total} item{total === 1 ? '' : 's'}
+              {hasFilters ? ' matching your filters' : ''}
+            </SubtleText>
+            <Table
+              style={{ marginTop: 16 }}
+              rowKey="id"
+              dataSource={items}
+              pagination={false}
+              columns={[
+                {
+                  title: 'Title',
+                  dataIndex: 'title',
+                  render: (title: string, record) => (
+                    <Link to={memoryItemPath(record.id)}>{title}</Link>
+                  ),
+                },
+                { title: 'Type', dataIndex: 'contentType' },
+                { title: 'Source', dataIndex: 'source' },
+                {
+                  title: 'Date',
+                  render: (_, record) => formatDate(record.contentAt ?? record.createdAt),
+                },
+                {
+                  title: 'Links',
+                  render: (_, record) => record.links.filter((link) => link.confirmed).length,
+                },
+                { title: 'Status', dataIndex: 'processingStatus' },
+              ]}
+            />
+            <Space style={{ marginTop: 16 }}>
+              <Button disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>
+                Previous
+              </Button>
+              <Text>
+                Page {page} of {totalPages}
+              </Text>
+              <Button
+                disabled={page >= totalPages}
+                onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+              >
+                Next
+              </Button>
+            </Space>
+          </>
+        ) : null}
+      </PageCard>
+    </PageContainer>
   );
 }

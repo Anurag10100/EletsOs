@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import { AuthProvider } from './auth/AuthContext';
 import { LoginPage } from './pages/LoginPage';
 import { paths } from './routes/paths';
+import { renderWithProviders } from './test/renderWithRouter';
 
 describe('App', () => {
   it('renders the login page for unauthenticated sessions', async () => {
@@ -11,11 +11,7 @@ describe('App', () => {
       initialEntries: [paths.login],
     });
 
-    render(
-      <AuthProvider>
-        <RouterProvider router={router} />
-      </AuthProvider>
-    );
+    renderWithProviders(<RouterProvider router={router} />);
 
     expect(await screen.findByRole('heading', { name: 'Sign in to EletsOS' })).toBeInTheDocument();
   });

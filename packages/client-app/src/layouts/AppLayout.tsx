@@ -1,85 +1,144 @@
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import {
+  ApartmentOutlined,
+  BellOutlined,
+  BookOutlined,
+  CalendarOutlined,
+  DashboardOutlined,
+  DollarOutlined,
+  FundOutlined,
+  HomeOutlined,
+  LinkOutlined,
+  LogoutOutlined,
+  QuestionCircleOutlined,
+  RadarChartOutlined,
+  TeamOutlined,
+  UserOutlined,
+} from '@ant-design/icons';
+import { Avatar, Badge, Dropdown, Layout, Menu, Space, Typography, theme } from 'antd';
+import type { MenuProps } from 'antd';
+import type { ReactNode } from 'react';
+import { useMemo } from 'react';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { NotificationBell } from '../components/NotificationBell';
 import { useAuth } from '../auth/AuthContext';
 import { paths } from '../routes/paths';
 
-/** Shared application chrome: header, primary navigation, and page outlet. */
+const { Header, Sider, Content } = Layout;
+const { Text } = Typography;
+
+type NavItem = {
+  key: string;
+  label: string;
+  icon: ReactNode;
+  roles?: Array<'admin' | 'manager' | 'member'>;
+};
+
+const PRIMARY_NAV: NavItem[] = [
+  { key: paths.home, label: 'Home', icon: <HomeOutlined /> },
+  { key: paths.directory, label: 'Directory', icon: <TeamOutlined /> },
+  { key: paths.library, label: 'Library', icon: <BookOutlined /> },
+  { key: paths.ask, label: 'Ask', icon: <QuestionCircleOutlined /> },
+  { key: paths.opportunities, label: 'Opportunities', icon: <RadarChartOutlined /> },
+  { key: paths.eventDrafts, label: 'Events', icon: <CalendarOutlined /> },
+  { key: paths.pipeline, label: 'Pipeline', icon: <FundOutlined /> },
+  { key: paths.forecast, label: 'Forecast', icon: <DollarOutlined /> },
+  { key: paths.portfolio, label: 'Portfolio', icon: <DashboardOutlined />, roles: ['admin', 'manager'] },
+  { key: paths.briefings, label: 'Briefings', icon: <BellOutlined />, roles: ['admin', 'manager'] },
+  { key: paths.duplicates, label: 'Duplicates', icon: <ApartmentOutlined />, roles: ['admin', 'manager'] },
+  { key: paths.integrations, label: 'Integrations', icon: <LinkOutlined />, roles: ['admin'] },
+  { key: paths.signalSources, label: 'Signals', icon: <RadarChartOutlined />, roles: ['admin'] },
+];
+
+function navItemsForRole(role: string | undefined): MenuProps['items'] {
+  return PRIMARY_NAV.filter((item) => {
+    if (!item.roles) {
+      return true;
+    }
+    return role ? item.roles.includes(role as 'admin' | 'manager' | 'member') : false;
+  }).map((item) => ({
+    key: item.key,
+    icon: item.icon,
+    label: item.label,
+  }));
+}
+
+function selectedNavKey(pathname: string): string {
+  const match = PRIMARY_NAV.find(
+    (item) => pathname === item.key || (item.key !== paths.home && pathname.startsWith(item.key))
+  );
+  return match?.key ?? paths.home;
+}
+
+/** Shared application chrome: sider navigation, header actions, and page outlet. */
 export function AppLayout() {
+  const { token } = theme.useToken();
   const { user, logout } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const menuItems = useMemo(() => navItemsForRole(user?.role), [user?.role]);
+  const selectedKey = selectedNavKey(location.pathname);
+
+  const userMenuItems: MenuProps['items'] = [
+    {
+      key: 'sign-out',
+      icon: <LogoutOutlined />,
+      label: 'Sign out',
+      onClick: () => void logout(),
+    },
+  ];
 
   return (
-    <div className="app-shell">
-      <header className="app-header">
-        <div className="app-header__brand">
-          <Link to={paths.home} className="app-header__title">
-            EletsOS
+    <Layout style={{ minHeight: '100vh' }}>
+      <Sider
+        width={220}
+        theme="light"
+        style={{ borderRight: `1px solid ${token.colorBorderSecondary}` }}
+      >
+        <div style={{ padding: '16px 20px' }}>
+          <Link to={paths.home} style={{ color: 'inherit', textDecoration: 'none' }}>
+            <Typography.Title level={4} style={{ margin: 0 }}>
+              EletsOS
+            </Typography.Title>
           </Link>
-          <p className="app-header__tagline">The operating system for ecosystem businesses.</p>
+          <Text type="secondary" style={{ fontSize: 12 }}>
+            The operating system for ecosystem businesses.
+          </Text>
         </div>
-        <div className="app-header__actions">
-          <nav className="app-nav" aria-label="Primary">
-            <NavLink to={paths.home} className="app-nav__link">
-              Home
-            </NavLink>
-            <NavLink to={paths.directory} className="app-nav__link">
-              Directory
-            </NavLink>
-            <NavLink to={paths.library} className="app-nav__link">
-              Library
-            </NavLink>
-            <NavLink to={paths.ask} className="app-nav__link">
-              Ask
-            </NavLink>
-            <NavLink to={paths.opportunities} className="app-nav__link">
-              Opportunities
-            </NavLink>
-            <NavLink to={paths.eventDrafts} className="app-nav__link">
-              Events
-            </NavLink>
-            <NavLink to={paths.pipeline} className="app-nav__link">
-              Pipeline
-            </NavLink>
-            <NavLink to={paths.forecast} className="app-nav__link">
-              Forecast
-            </NavLink>
-            {user?.role === 'admin' || user?.role === 'manager' ? (
-              <>
-                <NavLink to={paths.portfolio} className="app-nav__link">
-                  Portfolio
-                </NavLink>
-                <NavLink to={paths.briefings} className="app-nav__link">
-                  Briefings
-                </NavLink>
-                <NavLink to={paths.duplicates} className="app-nav__link">
-                  Duplicates
-                </NavLink>
-              </>
-            ) : null}
-            {user?.role === 'admin' ? (
-              <>
-                <NavLink to={paths.integrations} className="app-nav__link">
-                  Integrations
-                </NavLink>
-                <NavLink to={paths.signalSources} className="app-nav__link">
-                  Signals
-                </NavLink>
-              </>
-            ) : null}
-          </nav>
+        <Menu
+          mode="inline"
+          selectedKeys={[selectedKey]}
+          items={menuItems}
+          onClick={({ key }) => navigate(key)}
+          style={{ borderInlineEnd: 'none' }}
+        />
+      </Sider>
+      <Layout>
+        <Header
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'flex-end',
+            gap: 16,
+            paddingInline: 24,
+            background: token.colorBgContainer,
+            borderBottom: `1px solid ${token.colorBorderSecondary}`,
+          }}
+        >
           {user ? <NotificationBell /> : null}
           {user ? (
-            <div className="app-user">
-              <span className="app-user__name">{user.displayName}</span>
-              <button type="button" className="app-user__logout" onClick={() => void logout()}>
-                Sign out
-              </button>
-            </div>
+            <Dropdown menu={{ items: userMenuItems }} trigger={['click']}>
+              <Space style={{ cursor: 'pointer' }}>
+                <Avatar icon={<UserOutlined />} size="small" />
+                <Text>{user.displayName}</Text>
+              </Space>
+            </Dropdown>
           ) : null}
-        </div>
-      </header>
-      <main className="app-main">
-        <Outlet />
-      </main>
-    </div>
+        </Header>
+        <Content style={{ padding: 24, background: token.colorBgLayout }}>
+          <Outlet />
+        </Content>
+      </Layout>
+    </Layout>
   );
 }

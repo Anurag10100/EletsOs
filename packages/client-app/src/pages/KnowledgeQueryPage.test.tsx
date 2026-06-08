@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { KnowledgeQueryPage } from './KnowledgeQueryPage';
+import { renderWithAntd } from '../test/renderWithRouter';
 
 const notificationState = {
   notifications: [],
@@ -28,7 +29,7 @@ vi.mock('../memory/api', () => ({
 
 describe('KnowledgeQueryPage', () => {
   it('renders the ask interface', () => {
-    render(
+    renderWithAntd(
       <MemoryRouter>
         <KnowledgeQueryPage />
       </MemoryRouter>

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { DirectoryPage } from './DirectoryPage';
+import { renderWithProviders } from '../test/renderWithRouter';
 
 vi.mock('../graph/api', () => ({
   searchDirectory: vi.fn(async () => []),
@@ -14,13 +15,13 @@ vi.mock('../graph/api', () => ({
 
 describe('DirectoryPage', () => {
   it('renders the ecosystem directory shell', async () => {
-    render(
+    renderWithProviders(
       <MemoryRouter>
         <DirectoryPage />
       </MemoryRouter>
     );
     expect(await screen.findByRole('heading', { name: 'Ecosystem Directory' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'People' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'People' })).toBeInTheDocument();
     expect(screen.getByPlaceholderText('Name, email, title, organization…')).toBeInTheDocument();
   });
 });

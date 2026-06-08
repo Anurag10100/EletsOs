@@ -1,5 +1,13 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { Button, Form, Input, Spin } from 'antd';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  ErrorAlert,
+  PageCard,
+  PageContainer,
+  PageHeaderBlock,
+  SubtleText,
+} from '../components/pageLayout';
 import { submitEventBrief } from '../events/api';
 import { getOpportunity } from '../opportunities/api';
 import { eventDraftPath, paths } from '../routes/paths';
@@ -37,8 +45,7 @@ export function EventBriefPage() {
       .finally(() => setLoading(false));
   }, [opportunityId]);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function handleSubmit() {
     if (!title.trim() || !vertical.trim() || submitting) {
       return;
     }
@@ -62,65 +69,70 @@ export function EventBriefPage() {
   }
 
   if (loading) {
-    return <p>Loading opportunity context…</p>;
+    return <Spin tip="Loading opportunity context…" />;
   }
 
   return (
-    <section className="page-card">
-      <header className="page-header">
-        <div>
-          <p className="page-header__subtitle">
-            <Link to={paths.eventDrafts}>Event drafts</Link>
-          </p>
-          <h1>Event Brief</h1>
-          <p className="page-header__subtitle">
-            Provide the minimum details to generate a five-section event plan.
-          </p>
-        </div>
-      </header>
-
-      <form className="knowledge-query-form" onSubmit={(event) => void handleSubmit(event)}>
-        <label htmlFor="brief-title">Event title</label>
-        <input
-          id="brief-title"
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          required
+    <PageContainer>
+      <PageCard>
+        <PageHeaderBlock
+          title="Event Brief"
+          subtitle={
+            <>
+              <SubtleText>
+                <Link to={paths.eventDrafts}>Event drafts</Link>
+              </SubtleText>
+              <br />
+              Provide the minimum details to generate a five-section event plan.
+            </>
+          }
         />
 
-        <label htmlFor="brief-vertical">Target vertical</label>
-        <input
-          id="brief-vertical"
-          value={vertical}
-          onChange={(event) => setVertical(event.target.value)}
-          required
-        />
+        <Form layout="vertical" onFinish={() => void handleSubmit()} style={{ marginTop: 24, maxWidth: 480 }}>
+          <Form.Item label="Event title" htmlFor="brief-title" required>
+            <Input
+              id="brief-title"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+            />
+          </Form.Item>
 
-        <label htmlFor="brief-geo">Geographic focus (optional)</label>
-        <input
-          id="brief-geo"
-          value={geographicFocus}
-          onChange={(event) => setGeographicFocus(event.target.value)}
-        />
+          <Form.Item label="Target vertical" htmlFor="brief-vertical" required>
+            <Input
+              id="brief-vertical"
+              value={vertical}
+              onChange={(event) => setVertical(event.target.value)}
+            />
+          </Form.Item>
 
-        <label htmlFor="brief-date">Target date (optional)</label>
-        <input
-          id="brief-date"
-          type="date"
-          value={targetDate}
-          onChange={(event) => setTargetDate(event.target.value)}
-        />
+          <Form.Item label="Geographic focus (optional)" htmlFor="brief-geo">
+            <Input
+              id="brief-geo"
+              value={geographicFocus}
+              onChange={(event) => setGeographicFocus(event.target.value)}
+            />
+          </Form.Item>
 
-        {opportunityId ? (
-          <p className="page-header__subtitle">Pre-filled from opportunity {opportunityId}</p>
-        ) : null}
+          <Form.Item label="Target date (optional)" htmlFor="brief-date">
+            <Input
+              id="brief-date"
+              type="date"
+              value={targetDate}
+              onChange={(event) => setTargetDate(event.target.value)}
+            />
+          </Form.Item>
 
-        <button type="submit" className="button button--primary" disabled={submitting}>
-          {submitting ? 'Generating draft…' : 'Generate event draft'}
-        </button>
-      </form>
+          {opportunityId ? (
+            <SubtleText>Pre-filled from opportunity {opportunityId}</SubtleText>
+          ) : null}
 
-      {error ? <p className="form-error">{error}</p> : null}
-    </section>
+          <Button type="primary" htmlType="submit" loading={submitting} style={{ marginTop: 16 }}>
+            {submitting ? 'Generating draft…' : 'Generate event draft'}
+          </Button>
+        </Form>
+
+        {error ? <ErrorAlert message={error} /> : null}
+      </PageCard>
+    </PageContainer>
   );
 }

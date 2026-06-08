@@ -1,4 +1,23 @@
-import { FormEvent, useEffect, useState } from 'react';
+import {
+  Alert,
+  Button,
+  Card,
+  Col,
+  Descriptions,
+  Empty,
+  Form,
+  Input,
+  List,
+  Row,
+  Select,
+  Space,
+  Spin,
+  Tag,
+  Timeline,
+  Typography,
+  message,
+} from 'antd';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import {
@@ -18,11 +37,10 @@ import {
 } from '../graph/api';
 import { listEntityMemoryItems } from '../memory/api';
 import type { EventNode, GraphNodeDetail, GraphRelationshipKind, TopicNode } from '../graph/types';
-import {
-  entityProfilePath,
-  GraphApiError,
-} from '../graph/types';
+import { entityProfilePath, GraphApiError } from '../graph/types';
 import { accountIntelligencePath, paths as routePaths, memoryItemPath } from '../routes/paths';
+
+const { Title, Text, Paragraph } = Typography;
 
 function isGraphEntityType(value: string | undefined): value is GraphNodeDetail['entityType'] {
   return value === 'person' || value === 'organization' || value === 'topic' || value === 'event';
@@ -50,7 +68,7 @@ export function EntityProfilePage() {
   const [editTitle, setEditTitle] = useState('');
   const [editSector, setEditSector] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [messageText, setMessageText] = useState<string | null>(null);
   const [relationshipConfirm, setRelationshipConfirm] = useState(false);
   const [memoryItems, setMemoryItems] = useState<
     Array<{ memoryItemId: string; title: string; contentType: string; confirmed: boolean }>
@@ -97,8 +115,7 @@ export function EntityProfilePage() {
     return refreshed;
   }
 
-  async function handleAssignTopic(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function handleAssignTopic() {
     if (!node || !selectedTopicId) {
       return;
     }
@@ -106,14 +123,13 @@ export function EntityProfilePage() {
     try {
       const updated = await assignTopicTag(node.id, selectedTopicId);
       setNode(updated);
-      setMessage('Topic tag assigned.');
+      message.success('Topic tag assigned.');
     } catch {
       setError('Failed to assign topic tag.');
     }
   }
 
-  async function handleCreateTopic(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function handleCreateTopic() {
     if (!newTopicName.trim()) {
       return;
     }
@@ -123,7 +139,7 @@ export function EntityProfilePage() {
       setTopics((items) => [...items, topic]);
       setSelectedTopicId(topic.id);
       setNewTopicName('');
-      setMessage(`Created topic ${topic.name}.`);
+      message.success(`Created topic ${topic.name}.`);
     } catch {
       setError('Failed to create topic.');
     }
@@ -142,8 +158,7 @@ export function EntityProfilePage() {
     }
   }
 
-  async function handleLinkEvent(event: FormEvent<HTMLFormElement>, confirmDuplicate = false) {
-    event.preventDefault();
+  async function handleLinkEvent(confirmDuplicate = false) {
     if (!node || !selectedEventId) {
       return;
     }
@@ -157,7 +172,7 @@ export function EntityProfilePage() {
         confirmDuplicate,
       });
       setNode(updated);
-      setMessage('Event relationship linked.');
+      message.success('Event relationship linked.');
     } catch (err) {
       if (err instanceof GraphApiError && err.code === 'DUPLICATE_RELATIONSHIP') {
         setRelationshipConfirm(true);
@@ -167,8 +182,7 @@ export function EntityProfilePage() {
     }
   }
 
-  async function handleCreateEvent(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function handleCreateEvent() {
     setError(null);
     try {
       const created = await createEvent({
@@ -179,14 +193,13 @@ export function EntityProfilePage() {
       setSelectedEventId(created.id);
       setEventName('');
       setEventDate('');
-      setMessage(`Created event ${created.name}.`);
+      message.success(`Created event ${created.name}.`);
     } catch {
       setError('Failed to create event.');
     }
   }
 
-  async function handleSaveEdit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function handleSaveEdit() {
     if (!node) {
       return;
     }
@@ -205,7 +218,7 @@ export function EntityProfilePage() {
         });
       }
       await refreshNode(node.id);
-      setMessage('Profile updated.');
+      message.success('Profile updated.');
     } catch {
       setError('Failed to update profile.');
     }
@@ -234,18 +247,20 @@ export function EntityProfilePage() {
 
   if (!isGraphEntityType(entityType) || !id) {
     return (
-      <section className="page">
-        <p className="directory-error">Invalid entity profile URL.</p>
-        <Link to={routePaths.directory}>Back to directory</Link>
-      </section>
+      <Alert
+        type="error"
+        message="Invalid entity profile URL."
+        action={<Link to={routePaths.directory}>Back to directory</Link>}
+        showIcon
+      />
     );
   }
 
   if (!node) {
-    return (
-      <section className="page entity-profile">
-        <p className="page__meta">{error ?? 'Loading profile…'}</p>
-      </section>
+    return error ? (
+      <Alert type="error" message={error} showIcon />
+    ) : (
+      <Spin tip="Loading profile…" />
     );
   }
 
@@ -256,288 +271,285 @@ export function EntityProfilePage() {
         ? PERSON_EVENT_KINDS
         : [];
 
-  return (
-    <section className="page entity-profile">
-      <p className="page__meta">
-        <Link to={routePaths.directory}>Directory</Link> / {node.entityType}
-      </p>
-      <h1>
-        {node.name}
-        {node.isStale ? <span className="entity-profile__stale"> Possibly stale</span> : null}
-      </h1>
-      <p className="page__meta">
-        {node.entityType} · Updated {node.updatedAt}
-      </p>
-      {node.entityType === 'organization' ? (
-        <p className="page__meta">
-          <Link to={accountIntelligencePath(node.id)}>Account intelligence</Link>
-        </p>
-      ) : null}
+  const propertyItems = Object.entries(node.properties)
+    .filter(([, value]) => value)
+    .map(([key, value]) => ({ key, label: key, children: value }));
 
-      {Object.entries(node.properties).map(([key, value]) =>
-        value ? (
-          <p key={key} className="page__meta">
-            {key}: {value}
-          </p>
-        ) : null
-      )}
+  return (
+    <Space direction="vertical" size="large" style={{ width: '100%' }}>
+      <div>
+        <Text type="secondary">
+          <Link to={routePaths.directory}>Directory</Link> / {node.entityType}
+        </Text>
+        <Title level={2} style={{ marginTop: 8, marginBottom: 0 }}>
+          {node.name}
+          {node.isStale ? <Tag color="warning">Possibly stale</Tag> : null}
+        </Title>
+        <Text type="secondary">
+          {node.entityType} · Updated {node.updatedAt}
+        </Text>
+        {node.entityType === 'organization' ? (
+          <Paragraph style={{ marginBottom: 0 }}>
+            <Link to={accountIntelligencePath(node.id)}>Account intelligence</Link>
+          </Paragraph>
+        ) : null}
+      </div>
+
+      {propertyItems.length > 0 ? <Descriptions column={1} size="small" items={propertyItems} /> : null}
 
       {canTag ? (
-        <section className="entity-profile__section">
-          <h2>Topic tags</h2>
+        <Card title="Topic tags">
           {node.topics.length === 0 ? (
-            <p className="page__meta">No topic tags assigned.</p>
+            <Empty description="No topic tags assigned." image={Empty.PRESENTED_IMAGE_SIMPLE} />
           ) : (
-            <ul className="directory-results__list">
+            <Space wrap style={{ marginBottom: 16 }}>
               {node.topics.map((topic) => (
-                <li key={topic.id} className="directory-results__item">
+                <Tag
+                  key={topic.id}
+                  closable
+                  onClose={() => void handleRemoveTopic(topic.id)}
+                >
                   {topic.name}
-                  <button type="button" onClick={() => void handleRemoveTopic(topic.id)}>
-                    Remove
-                  </button>
-                </li>
+                </Tag>
               ))}
-            </ul>
+            </Space>
           )}
-          <form className="directory-card entity-profile__form" onSubmit={handleAssignTopic}>
-            <select
-              value={selectedTopicId}
-              onChange={(event) => setSelectedTopicId(event.target.value)}
-              required
-            >
-              {topics.map((topic) => (
-                <option key={topic.id} value={topic.id}>
-                  {topic.name}
-                </option>
-              ))}
-            </select>
-            <button type="submit">Assign tag</button>
-          </form>
-          {isManager ? (
-            <form className="directory-card entity-profile__form" onSubmit={handleCreateTopic}>
-              <input
-                value={newTopicName}
-                onChange={(event) => setNewTopicName(event.target.value)}
-                placeholder="New topic name"
-                required
+          <Form layout="inline" onFinish={() => void handleAssignTopic()}>
+            <Form.Item>
+              <Select
+                value={selectedTopicId}
+                onChange={setSelectedTopicId}
+                style={{ minWidth: 200 }}
+                options={topics.map((topic) => ({ value: topic.id, label: topic.name }))}
               />
-              <button type="submit">Create topic</button>
-            </form>
+            </Form.Item>
+            <Form.Item>
+              <Button type="primary" htmlType="submit">
+                Assign tag
+              </Button>
+            </Form.Item>
+          </Form>
+          {isManager ? (
+            <Form layout="inline" style={{ marginTop: 12 }} onFinish={() => void handleCreateTopic()}>
+              <Form.Item>
+                <Input
+                  value={newTopicName}
+                  onChange={(event) => setNewTopicName(event.target.value)}
+                  placeholder="New topic name"
+                />
+              </Form.Item>
+              <Form.Item>
+                <Button htmlType="submit">Create topic</Button>
+              </Form.Item>
+            </Form>
           ) : null}
-        </section>
+        </Card>
       ) : null}
 
       {node.worksAt.length > 0 ? (
-        <section className="entity-profile__section">
-          <h2>Works at</h2>
-          <ul className="directory-results__list">
-            {node.worksAt.map((item) => (
-              <li key={item.organizationId} className="directory-results__item">
+        <Card title="Works at">
+          <List
+            dataSource={node.worksAt}
+            renderItem={(item) => (
+              <List.Item>
                 <Link to={entityProfilePath('organization', item.organizationId)}>
                   {item.organizationName}
                 </Link>
-                {item.title ? <p>{item.title}</p> : null}
-              </li>
-            ))}
-          </ul>
-        </section>
+                {item.title ? <Text type="secondary"> — {item.title}</Text> : null}
+              </List.Item>
+            )}
+          />
+        </Card>
       ) : null}
 
       {node.associatedPeople.length > 0 ? (
-        <section className="entity-profile__section">
-          <h2>Associated people</h2>
-          <ul className="directory-results__list">
-            {node.associatedPeople.map((person) => (
-              <li key={person.id} className="directory-results__item">
+        <Card title="Associated people">
+          <List
+            dataSource={node.associatedPeople}
+            renderItem={(person) => (
+              <List.Item>
                 <Link to={entityProfilePath('person', person.id)}>{person.name}</Link>
-                {person.title ? <p>{person.title}</p> : null}
-              </li>
-            ))}
-          </ul>
-        </section>
+                {person.title ? <Text type="secondary"> — {person.title}</Text> : null}
+              </List.Item>
+            )}
+          />
+        </Card>
       ) : null}
 
-      <section className="entity-profile__section">
-        <h2>Engagement history</h2>
+      <Card title="Engagement history">
         {node.engagementHistory.length === 0 ? (
-          <p className="page__meta">No event engagements recorded yet.</p>
+          <Empty description="No event engagements recorded yet." image={Empty.PRESENTED_IMAGE_SIMPLE} />
         ) : (
-          <ul className="directory-results__list">
-            {node.engagementHistory.map((item) => (
-              <li key={`${item.eventId}-${item.role}-${item.viaPersonName ?? ''}`} className="directory-results__item">
-                <Link to={entityProfilePath('event', item.eventId)}>{item.eventName}</Link>
-                <p>
-                  {item.role.replaceAll('_', ' ')}
-                  {item.eventDate ? ` · ${item.eventDate}` : ''}
-                  {item.viaPersonName ? ` · via ${item.viaPersonName}` : ''}
-                </p>
-              </li>
-            ))}
-          </ul>
+          <Timeline
+            items={node.engagementHistory.map((item) => ({
+              children: (
+                <>
+                  <Link to={entityProfilePath('event', item.eventId)}>{item.eventName}</Link>
+                  <Paragraph style={{ marginBottom: 0 }}>
+                    {item.role.replaceAll('_', ' ')}
+                    {item.eventDate ? ` · ${item.eventDate}` : ''}
+                    {item.viaPersonName ? ` · via ${item.viaPersonName}` : ''}
+                  </Paragraph>
+                </>
+              ),
+            }))}
+          />
         )}
-      </section>
+      </Card>
 
       {node.entityType === 'person' || node.entityType === 'organization' ? (
-        <section className="entity-profile__section">
-          <h2>Linked memory</h2>
+        <Card title="Linked memory">
           {memoryItems.length === 0 ? (
-            <p className="page__meta">No linked memory items yet.</p>
+            <Empty description="No linked memory items yet." image={Empty.PRESENTED_IMAGE_SIMPLE} />
           ) : (
-            <ul className="directory-results__list">
-              {memoryItems.map((memoryItem) => (
-                <li key={memoryItem.memoryItemId} className="directory-results__item">
-                  <Link to={memoryItemPath(memoryItem.memoryItemId)}>{memoryItem.title}</Link>
-                  <p>
-                    {memoryItem.contentType}
-                  </p>
-                </li>
-              ))}
-            </ul>
+            <List
+              dataSource={memoryItems}
+              renderItem={(memoryItem) => (
+                <List.Item>
+                  <List.Item.Meta
+                    title={<Link to={memoryItemPath(memoryItem.memoryItemId)}>{memoryItem.title}</Link>}
+                    description={memoryItem.contentType}
+                  />
+                </List.Item>
+              )}
+            />
           )}
-        </section>
+        </Card>
       ) : null}
 
-      <section className="entity-profile__section">
-        <h2>Relationships</h2>
+      <Card title="Relationships">
         {node.relationships.length === 0 ? (
-          <p className="page__meta">No graph relationships yet.</p>
+          <Empty description="No graph relationships yet." image={Empty.PRESENTED_IMAGE_SIMPLE} />
         ) : (
-          <ul className="directory-results__list">
-            {node.relationships.map((rel) => {
+          <List
+            dataSource={node.relationships}
+            renderItem={(rel) => {
               const fromId = rel.direction === 'outgoing' ? node.id : rel.node.id;
               const toId = rel.direction === 'outgoing' ? rel.node.id : node.id;
               return (
-                <li
-                  key={`${rel.direction}-${rel.kind}-${rel.node.id}`}
-                  className="directory-results__item"
+                <List.Item
+                  actions={
+                    rel.direction === 'outgoing'
+                      ? [
+                          <Button
+                            key="remove"
+                            type="link"
+                            danger
+                            onClick={() =>
+                              void deleteRelationship({
+                                fromId,
+                                toId,
+                                kind: rel.kind as GraphRelationshipKind,
+                              }).then(() => refreshNode(node.id))
+                            }
+                          >
+                            Remove
+                          </Button>,
+                        ]
+                      : undefined
+                  }
                 >
-                  <strong>{rel.kind.replaceAll('_', ' ')}</strong>
-                  <span>{rel.direction}</span>
-                  <Link to={entityProfilePath(rel.node.entityType, rel.node.id)}>
-                    {rel.node.name}
-                  </Link>
-                  {rel.direction === 'outgoing' ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void deleteRelationship({
-                          fromId,
-                          toId,
-                          kind: rel.kind as GraphRelationshipKind,
-                        }).then(() => refreshNode(node.id))
-                      }
-                    >
-                      Remove
-                    </button>
-                  ) : null}
-                </li>
+                  <Tag>{rel.kind.replaceAll('_', ' ')}</Tag>
+                  <Tag>{rel.direction}</Tag>
+                  <Link to={entityProfilePath(rel.node.entityType, rel.node.id)}>{rel.node.name}</Link>
+                </List.Item>
               );
-            })}
-          </ul>
+            }}
+          />
         )}
-      </section>
+      </Card>
 
       {canLinkEvents ? (
         <>
-          <form
-            className="directory-card entity-profile__form"
-            onSubmit={(event) => void handleLinkEvent(event)}
-          >
-            <h2>Link event relationship</h2>
-            <select
-              value={relationshipKind}
-              onChange={(event) =>
-                setRelationshipKind(event.target.value as GraphRelationshipKind)
-              }
-            >
-              {eventKinds.map((kind) => (
-                <option key={kind} value={kind}>
-                  {kind.replaceAll('_', ' ')}
-                </option>
-              ))}
-            </select>
-            <select
-              value={selectedEventId}
-              onChange={(event) => setSelectedEventId(event.target.value)}
-              required
-            >
-              {events.map((eventItem) => (
-                <option key={eventItem.id} value={eventItem.id}>
-                  {eventItem.name}
-                </option>
-              ))}
-            </select>
-            <button type="submit">Link relationship</button>
-          </form>
+          <Card title="Link event relationship">
+            <Form layout="vertical" onFinish={() => void handleLinkEvent()}>
+              <Form.Item label="Relationship kind">
+                <Select
+                  value={relationshipKind}
+                  onChange={(value) => setRelationshipKind(value)}
+                  options={eventKinds.map((kind) => ({
+                    value: kind,
+                    label: kind.replaceAll('_', ' '),
+                  }))}
+                />
+              </Form.Item>
+              <Form.Item label="Event">
+                <Select
+                  value={selectedEventId}
+                  onChange={setSelectedEventId}
+                  options={events.map((eventItem) => ({ value: eventItem.id, label: eventItem.name }))}
+                />
+              </Form.Item>
+              <Button type="primary" htmlType="submit">
+                Link relationship
+              </Button>
+            </Form>
+          </Card>
           {relationshipConfirm ? (
-            <p className="directory-error">
-              This relationship already exists.{' '}
-              <button
-                type="button"
-                onClick={() => {
-                  if (!node || !selectedEventId) {
-                    return;
-                  }
-                  void createRelationship({
-                    fromId: node.id,
-                    toId: selectedEventId,
-                    kind: relationshipKind,
-                    confirmDuplicate: true,
-                  })
-                    .then(setNode)
-                    .then(() => {
-                      setRelationshipConfirm(false);
-                      setMessage('Event relationship linked.');
-                    })
-                    .catch(() => setError('Failed to link event.'));
-                }}
-              >
-                Confirm duplicate
-              </button>
-            </p>
+            <Alert
+              type="warning"
+              message={
+                <Space>
+                  This relationship already exists.
+                  <Button size="small" onClick={() => void handleLinkEvent(true)}>
+                    Confirm duplicate
+                  </Button>
+                </Space>
+              }
+              showIcon
+            />
           ) : null}
 
-          <form className="directory-card entity-profile__form" onSubmit={handleCreateEvent}>
-            <h2>Create event</h2>
-            <input
-              value={eventName}
-              onChange={(event) => setEventName(event.target.value)}
-              placeholder="Event name"
-              required
-            />
-            <input
-              value={eventDate}
-              onChange={(event) => setEventDate(event.target.value)}
-              placeholder="Event date"
-            />
-            <button type="submit">Create event</button>
-          </form>
+          <Card title="Create event">
+            <Form layout="vertical" onFinish={() => void handleCreateEvent()}>
+              <Form.Item label="Event name" required>
+                <Input value={eventName} onChange={(e) => setEventName(e.target.value)} />
+              </Form.Item>
+              <Form.Item label="Event date">
+                <Input value={eventDate} onChange={(e) => setEventDate(e.target.value)} />
+              </Form.Item>
+              <Button type="primary" htmlType="submit">
+                Create event
+              </Button>
+            </Form>
+          </Card>
         </>
       ) : null}
 
-      <form className="directory-card entity-profile__form" onSubmit={handleSaveEdit}>
-        <h2>Edit profile</h2>
-        <input value={editName} onChange={(event) => setEditName(event.target.value)} required />
-        {node.entityType === 'person' ? (
-          <>
-            <input value={editEmail} onChange={(event) => setEditEmail(event.target.value)} placeholder="Email" />
-            <input value={editTitle} onChange={(event) => setEditTitle(event.target.value)} placeholder="Title" />
-          </>
-        ) : null}
-        {node.entityType === 'organization' ? (
-          <input value={editSector} onChange={(event) => setEditSector(event.target.value)} placeholder="Sector" />
-        ) : null}
-        <button type="submit">Save changes</button>
-      </form>
+      <Card title="Edit profile">
+        <Form layout="vertical" onFinish={() => void handleSaveEdit()}>
+          <Form.Item label="Name" required>
+            <Input value={editName} onChange={(e) => setEditName(e.target.value)} />
+          </Form.Item>
+          {node.entityType === 'person' ? (
+            <>
+              <Form.Item label="Email">
+                <Input value={editEmail} onChange={(e) => setEditEmail(e.target.value)} />
+              </Form.Item>
+              <Form.Item label="Title">
+                <Input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
+              </Form.Item>
+            </>
+          ) : null}
+          {node.entityType === 'organization' ? (
+            <Form.Item label="Sector">
+              <Input value={editSector} onChange={(e) => setEditSector(e.target.value)} />
+            </Form.Item>
+          ) : null}
+          <Button type="primary" htmlType="submit">
+            Save changes
+          </Button>
+        </Form>
+      </Card>
 
       {isAdmin ? (
-        <button type="button" className="entity-profile__delete" onClick={() => void handleDelete()}>
+        <Button danger onClick={() => void handleDelete()}>
           Delete record
-        </button>
+        </Button>
       ) : null}
 
-      {message ? <p className="directory-message">{message}</p> : null}
-      {error ? <p className="directory-error">{error}</p> : null}
-    </section>
+      {messageText ? <Alert type="success" message={messageText} showIcon /> : null}
+      {error ? <Alert type="error" message={error} showIcon /> : null}
+    </Space>
   );
 }

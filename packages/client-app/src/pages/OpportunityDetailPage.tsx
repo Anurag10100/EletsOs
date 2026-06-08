@@ -1,5 +1,13 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { Button, Card, Form, Input, List, Space, Spin, Typography } from 'antd';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  ErrorAlert,
+  PageCard,
+  PageContainer,
+  PageHeaderBlock,
+  SubtleText,
+} from '../components/pageLayout';
 import {
   actOnOpportunity,
   dismissOpportunity,
@@ -7,6 +15,9 @@ import {
   type OpportunityDetail,
 } from '../opportunities/api';
 import { eventDraftPath, paths } from '../routes/paths';
+
+const { Paragraph, Text } = Typography;
+const { TextArea } = Input;
 
 function formatDate(value: string): string {
   return new Date(value).toLocaleString();
@@ -50,8 +61,7 @@ export function OpportunityDetailPage() {
     }
   }
 
-  async function handleDismiss(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function handleDismiss() {
     if (!id || actionPending) {
       return;
     }
@@ -70,105 +80,109 @@ export function OpportunityDetailPage() {
   }
 
   if (loading) {
-    return <p>Loading opportunity…</p>;
+    return <Spin tip="Loading opportunity…" />;
   }
 
   if (!opportunity) {
     return (
-      <section className="page-card">
-        <p className="form-error">{error ?? 'Opportunity not found.'}</p>
-        <Link to={paths.opportunities}>Back to feed</Link>
-      </section>
+      <PageContainer>
+        <PageCard>
+          <ErrorAlert message={error ?? 'Opportunity not found.'} />
+          <Link to={paths.opportunities}>Back to feed</Link>
+        </PageCard>
+      </PageContainer>
     );
   }
 
   return (
-    <section className="page-card">
-      <header className="page-header">
-        <div>
-          <p className="page-header__subtitle">
-            <Link to={paths.opportunities}>Opportunity Feed</Link>
-          </p>
-          <h1>{opportunity.title}</h1>
-          <p className="page-header__subtitle">
-            {opportunity.vertical ?? 'General'} ·{' '}
-            {opportunity.confidence !== null
-              ? `${Math.round(opportunity.confidence * 100)}% confidence`
-              : 'Confidence pending'}
-            {opportunity.resurfacedAt ? ' · Resurfaced with new evidence' : ''}
-          </p>
-        </div>
-        {opportunity.status === 'active' ? (
-          <div className="page-header__actions">
-            <button
-              type="button"
-              className="button button--primary"
-              disabled={actionPending}
-              onClick={() => void handleActOn()}
-            >
-              Create Event
-            </button>
-            <button
-              type="button"
-              className="button button--ghost"
-              disabled={actionPending}
-              onClick={() => setShowDismissForm((value) => !value)}
-            >
-              Dismiss
-            </button>
-          </div>
+    <PageContainer>
+      <PageCard>
+        <PageHeaderBlock
+          title={opportunity.title}
+          subtitle={
+            <>
+              <SubtleText>
+                <Link to={paths.opportunities}>Opportunity Feed</Link>
+              </SubtleText>
+              <br />
+              {opportunity.vertical ?? 'General'} ·{' '}
+              {opportunity.confidence !== null
+                ? `${Math.round(opportunity.confidence * 100)}% confidence`
+                : 'Confidence pending'}
+              {opportunity.resurfacedAt ? ' · Resurfaced with new evidence' : ''}
+            </>
+          }
+          actions={
+            opportunity.status === 'active' ? (
+              <Space>
+                <Button type="primary" disabled={actionPending} onClick={() => void handleActOn()}>
+                  Create Event
+                </Button>
+                <Button disabled={actionPending} onClick={() => setShowDismissForm((value) => !value)}>
+                  Dismiss
+                </Button>
+              </Space>
+            ) : undefined
+          }
+        />
+
+        {error ? <ErrorAlert message={error} /> : null}
+
+        {opportunity.summary ? (
+          <Card title="Summary" size="small" style={{ marginTop: 24 }}>
+            <Paragraph>{opportunity.summary}</Paragraph>
+          </Card>
         ) : null}
-      </header>
 
-      {error ? <p className="form-error">{error}</p> : null}
+        {opportunity.recommendedAction ? (
+          <Card title="Recommended action" size="small" style={{ marginTop: 16 }}>
+            <Paragraph>{opportunity.recommendedAction}</Paragraph>
+          </Card>
+        ) : null}
 
-      {opportunity.summary ? (
-        <section className="entity-profile__section">
-          <h2>Summary</h2>
-          <p>{opportunity.summary}</p>
-        </section>
-      ) : null}
+        <Card title="Supporting signals" size="small" style={{ marginTop: 16 }}>
+          {opportunity.signals.length === 0 ? (
+            <SubtleText>No linked signals yet.</SubtleText>
+          ) : (
+            <List
+              dataSource={opportunity.signals}
+              renderItem={(signal) => (
+                <List.Item>
+                  <List.Item.Meta
+                    title={<Text strong>{signal.title}</Text>}
+                    description={
+                      <Space direction="vertical" size={0}>
+                        <Text>{signal.source}</Text>
+                        <Paragraph style={{ marginBottom: 0 }}>
+                          {signal.body ?? 'No excerpt available.'}
+                        </Paragraph>
+                        <SubtleText>Observed {formatDate(signal.observedAt)}</SubtleText>
+                      </Space>
+                    }
+                  />
+                </List.Item>
+              )}
+            />
+          )}
+        </Card>
 
-      {opportunity.recommendedAction ? (
-        <section className="entity-profile__section">
-          <h2>Recommended action</h2>
-          <p>{opportunity.recommendedAction}</p>
-        </section>
-      ) : null}
-
-      <section className="entity-profile__section">
-        <h2>Supporting signals</h2>
-        {opportunity.signals.length === 0 ? (
-          <p>No linked signals yet.</p>
-        ) : (
-          <ul className="directory-results__list">
-            {opportunity.signals.map((signal) => (
-              <li key={signal.id} className="directory-results__item">
-                <strong>{signal.title}</strong>
-                <span>{signal.source}</span>
-                <p>{signal.body ?? 'No excerpt available.'}</p>
-                <p className="page-header__subtitle">Observed {formatDate(signal.observedAt)}</p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {showDismissForm ? (
-        <form className="knowledge-query-form" onSubmit={(event) => void handleDismiss(event)}>
-          <label htmlFor="dismiss-reason">Dismiss reason (optional)</label>
-          <textarea
-            id="dismiss-reason"
-            rows={2}
-            value={dismissReason}
-            onChange={(event) => setDismissReason(event.target.value)}
-            placeholder="Not aligned with current portfolio…"
-          />
-          <button type="submit" className="button" disabled={actionPending}>
-            Confirm dismiss
-          </button>
-        </form>
-      ) : null}
-    </section>
+        {showDismissForm ? (
+          <Form layout="vertical" onFinish={() => void handleDismiss()} style={{ marginTop: 16, maxWidth: 480 }}>
+            <Form.Item label="Dismiss reason (optional)" htmlFor="dismiss-reason">
+              <TextArea
+                id="dismiss-reason"
+                rows={2}
+                value={dismissReason}
+                onChange={(event) => setDismissReason(event.target.value)}
+                placeholder="Not aligned with current portfolio…"
+              />
+            </Form.Item>
+            <Button htmlType="submit" disabled={actionPending}>
+              Confirm dismiss
+            </Button>
+          </Form>
+        ) : null}
+      </PageCard>
+    </PageContainer>
   );
 }

@@ -1,5 +1,13 @@
+import { Button, Card, List, Space, Spin, Typography } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
+import {
+  ErrorAlert,
+  PageCard,
+  PageContainer,
+  PageHeaderBlock,
+  SubtleText,
+} from '../components/pageLayout';
 import {
   generateBriefing,
   getBriefing,
@@ -8,6 +16,26 @@ import {
 } from '../portfolio/api';
 import { useBriefingLiveRefresh } from '../portfolio/useBriefingLiveRefresh';
 import { paths } from '../routes/paths';
+
+const { Title, Paragraph } = Typography;
+
+function PortfolioNav() {
+  return (
+    <nav aria-label="Portfolio views">
+      <Space wrap>
+        <NavLink to={paths.portfolio}>
+          {({ isActive }) => <Button type={isActive ? 'primary' : 'default'}>Dashboard</Button>}
+        </NavLink>
+        <NavLink to={paths.portfolioResources}>
+          {({ isActive }) => <Button type={isActive ? 'primary' : 'default'}>Resource allocation</Button>}
+        </NavLink>
+        <NavLink to={paths.briefings}>
+          {({ isActive }) => <Button type={isActive ? 'primary' : 'default'}>Briefings</Button>}
+        </NavLink>
+      </Space>
+    </nav>
+  );
+}
 
 /** Executive briefings feed — reverse-chronological AI-generated portfolio summaries. */
 export function ExecutiveBriefingsPage() {
@@ -81,73 +109,66 @@ export function ExecutiveBriefingsPage() {
   }
 
   if (loading) {
-    return <p>Loading executive briefings…</p>;
+    return <Spin tip="Loading executive briefings…" />;
   }
 
   return (
-    <section>
-      <header className="page-header">
-        <h1>Executive briefings</h1>
-        <p className="page-header__subtitle">
-          AI-generated portfolio summaries delivered daily and on demand.
-        </p>
-        <nav className="app-nav" aria-label="Portfolio views">
-          <NavLink to={paths.portfolio} className="app-nav__link">
-            Dashboard
-          </NavLink>
-          <NavLink to={paths.portfolioResources} className="app-nav__link">
-            Resource allocation
-          </NavLink>
-          <NavLink to={paths.briefings} className="app-nav__link" end>
-            Briefings
-          </NavLink>
-        </nav>
-        <button type="button" disabled={generating} onClick={() => void handleGenerate()}>
-          {generating ? 'Generating briefing…' : 'Generate briefing now'}
-        </button>
-      </header>
+    <PageContainer>
+      <PageHeaderBlock
+        title="Executive briefings"
+        subtitle="AI-generated portfolio summaries delivered daily and on demand."
+        actions={
+          <Button loading={generating} onClick={() => void handleGenerate()}>
+            {generating ? 'Generating briefing…' : 'Generate briefing now'}
+          </Button>
+        }
+      />
+      <PortfolioNav />
 
-      {error ? <p className="form-error">{error}</p> : null}
+      {error ? <ErrorAlert message={error} /> : null}
 
       {briefings.length === 0 ? (
-        <section className="page-card">
-          <h2>No briefings yet</h2>
-          <p className="page-header__subtitle">
+        <PageCard>
+          <Title level={4}>No briefings yet</Title>
+          <SubtleText>
             The first executive briefing will be generated automatically on the daily schedule.
-          </p>
-        </section>
+          </SubtleText>
+        </PageCard>
       ) : (
-        <div>
-          <ul className="directory-list">
-            {briefings.map((briefing) => (
-              <li key={briefing.id} className="directory-list__item">
-                <button type="button" onClick={() => void handleSelectBriefing(briefing.id)}>
+        <>
+          <List
+            dataSource={briefings}
+            renderItem={(briefing) => (
+              <List.Item>
+                <Button type="link" onClick={() => void handleSelectBriefing(briefing.id)}>
                   {new Date(briefing.generatedAt).toLocaleString()} · {briefing.type}
-                </button>
-              </li>
-            ))}
-          </ul>
+                </Button>
+              </List.Item>
+            )}
+          />
 
           {selected ? (
-            <section className="page-card">
-              <h2>{new Date(selected.generatedAt).toLocaleString()}</h2>
-              <pre>{selected.content}</pre>
+            <PageCard title={new Date(selected.generatedAt).toLocaleString()}>
+              <Paragraph style={{ whiteSpace: 'pre-wrap', fontFamily: 'monospace' }}>
+                {selected.content}
+              </Paragraph>
               {selected.actionItems.length > 0 ? (
                 <div>
-                  <h3>Action items</h3>
-                  <ul>
-                    {selected.actionItems.map((item) => (
-                      <li key={`${item.entityType}-${item.entityId}`}>
+                  <Title level={5}>Action items</Title>
+                  <List
+                    dataSource={selected.actionItems}
+                    renderItem={(item) => (
+                      <List.Item>
                         <Link to={item.link}>{item.label}</Link>
-                      </li>
-                    ))}
-                  </ul>
+                      </List.Item>
+                    )}
+                  />
                 </div>
               ) : null}
-            </section>
+            </PageCard>
           ) : null}
-        </div>
+        </>
       )}
-    </section>
+    </PageContainer>
   );
 }

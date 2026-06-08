@@ -1,6 +1,16 @@
+import { Alert, Card, Spin, Table, Tag, Typography } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
+import {
+  ErrorAlert,
+  PageCard,
+  PageContainer,
+  PageHeaderBlock,
+  SubtleText,
+} from '../components/pageLayout';
 import { getRevenueForecast, type RevenueForecastView } from '../revenue/api';
 import { useForecastLiveRefresh } from '../revenue/useForecastLiveRefresh';
+
+const { Text, Title } = Typography;
 
 function formatAmount(value: number | null): string {
   if (value === null || !Number.isFinite(value)) {
@@ -36,106 +46,124 @@ export function ForecastPage() {
   });
 
   if (loading) {
-    return <p>Loading revenue forecast…</p>;
+    return <Spin tip="Loading revenue forecast…" />;
   }
 
   if (!forecast) {
     return (
-      <section className="page-card">
-        <p className="form-error">{error ?? 'Forecast unavailable.'}</p>
-      </section>
+      <PageContainer>
+        <PageCard>
+          <ErrorAlert message={error ?? 'Forecast unavailable.'} />
+        </PageCard>
+      </PageContainer>
     );
   }
 
   const thresholdPercent = Math.round(forecast.riskThresholdRatio * 100);
 
   return (
-    <section className="page-card">
-      <header className="page-header">
-        <div>
-          <h1>Revenue Forecast</h1>
-          <p className="page-header__subtitle">
-            Weighted pipeline projections with best- and worst-case scenarios
-          </p>
-        </div>
-      </header>
+    <PageContainer>
+      <PageCard>
+        <PageHeaderBlock
+          title="Revenue Forecast"
+          subtitle="Weighted pipeline projections with best- and worst-case scenarios"
+        />
 
-      {error ? <p className="form-error">{error}</p> : null}
+        {error ? <ErrorAlert message={error} /> : null}
 
-      {forecast.riskAlerts.length > 0 ? (
-        <section className="knowledge-exchange directory-error">
-          <h2>Revenue risk alerts</h2>
-          <ul>
-            {forecast.riskAlerts.map((alert) => (
-              <li key={alert.eventId}>
-                <strong>{alert.eventTitle}</strong> — {alert.message} Gap{' '}
-                {formatAmount(alert.gapToTarget)} (forecast {formatAmount(alert.weightedAmount)} vs
-                target {formatAmount(alert.revenueTarget)}).
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+        {forecast.riskAlerts.length > 0 ? (
+          <Alert
+            type="error"
+            showIcon
+            style={{ marginTop: 24 }}
+            description={
+              <>
+                <Title level={2} style={{ marginTop: 0 }}>
+                  Revenue risk alerts
+                </Title>
+                <ul style={{ marginBottom: 0, paddingLeft: 20 }}>
+                  {forecast.riskAlerts.map((alert) => (
+                    <li key={alert.eventId}>
+                      <Text strong>{alert.eventTitle}</Text> — {alert.message} Gap{' '}
+                      {formatAmount(alert.gapToTarget)} (forecast {formatAmount(alert.weightedAmount)} vs
+                      target {formatAmount(alert.revenueTarget)}).
+                    </li>
+                  ))}
+                </ul>
+              </>
+            }
+          />
+        ) : null}
 
-      <section className="knowledge-exchange">
-        <h2>Portfolio</h2>
-        <p>
-          Weighted {formatAmount(forecast.portfolio.weightedAmount)} · Best{' '}
-          {formatAmount(forecast.portfolio.bestCaseAmount)} · Worst{' '}
-          {formatAmount(forecast.portfolio.worstCaseAmount)}
-        </p>
-        {forecast.portfolio.revenueTarget !== null ? (
+        <Card title="Portfolio" size="small" style={{ marginTop: 16 }}>
           <p>
-            Target {formatAmount(forecast.portfolio.revenueTarget)} · Gap{' '}
-            {formatAmount(forecast.portfolio.gapToTarget)}
-            {forecast.portfolio.atRisk ? (
-              <span className="form-error"> · Below {thresholdPercent}% threshold</span>
-            ) : null}
+            Weighted {formatAmount(forecast.portfolio.weightedAmount)} · Best{' '}
+            {formatAmount(forecast.portfolio.bestCaseAmount)} · Worst{' '}
+            {formatAmount(forecast.portfolio.worstCaseAmount)}
           </p>
-        ) : (
-          <p className="page-header__subtitle">No portfolio revenue target configured.</p>
-        )}
-      </section>
+          {forecast.portfolio.revenueTarget !== null ? (
+            <p>
+              Target {formatAmount(forecast.portfolio.revenueTarget)} · Gap{' '}
+              {formatAmount(forecast.portfolio.gapToTarget)}
+              {forecast.portfolio.atRisk ? (
+                <Text type="danger"> · Below {thresholdPercent}% threshold</Text>
+              ) : null}
+            </p>
+          ) : (
+            <SubtleText>No portfolio revenue target configured.</SubtleText>
+          )}
+        </Card>
 
-      <section className="knowledge-exchange">
-        <h2>By event</h2>
-        {forecast.events.length === 0 ? (
-          <p className="page-header__subtitle">No active events with forecast data.</p>
-        ) : (
-          <table className="directory-list">
-            <thead>
-              <tr>
-                <th>Event</th>
-                <th>Weighted</th>
-                <th>Best case</th>
-                <th>Worst case</th>
-                <th>Target</th>
-                <th>Gap</th>
-              </tr>
-            </thead>
-            <tbody>
-              {forecast.events.map((event) => (
-                <tr key={event.eventId} className="directory-list__item">
-                  <td>
-                    <strong>{event.eventTitle}</strong>
-                    {event.atRisk ? (
-                      <p className="form-error">Below {thresholdPercent}% of target</p>
-                    ) : null}
-                  </td>
-                  <td>{formatAmount(event.weightedAmount)}</td>
-                  <td>{formatAmount(event.bestCaseAmount)}</td>
-                  <td>{formatAmount(event.worstCaseAmount)}</td>
-                  <td>{formatAmount(event.revenueTarget)}</td>
-                  <td>
-                    {formatAmount(event.gapToTarget)}
-                    {event.gapPercent !== null ? ` (${event.gapPercent}%)` : ''}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-    </section>
+        <Card title="By event" size="small" style={{ marginTop: 16 }}>
+          {forecast.events.length === 0 ? (
+            <SubtleText>No active events with forecast data.</SubtleText>
+          ) : (
+            <Table
+              rowKey="eventId"
+              dataSource={forecast.events}
+              pagination={false}
+              columns={[
+                {
+                  title: 'Event',
+                  render: (_, event) => (
+                    <>
+                      <Text strong>{event.eventTitle}</Text>
+                      {event.atRisk ? (
+                        <div>
+                          <Tag color="error">Below {thresholdPercent}% of target</Tag>
+                        </div>
+                      ) : null}
+                    </>
+                  ),
+                },
+                {
+                  title: 'Weighted',
+                  render: (_, event) => formatAmount(event.weightedAmount),
+                },
+                {
+                  title: 'Best case',
+                  render: (_, event) => formatAmount(event.bestCaseAmount),
+                },
+                {
+                  title: 'Worst case',
+                  render: (_, event) => formatAmount(event.worstCaseAmount),
+                },
+                {
+                  title: 'Target',
+                  render: (_, event) => formatAmount(event.revenueTarget),
+                },
+                {
+                  title: 'Gap',
+                  render: (_, event) =>
+                    `${formatAmount(event.gapToTarget)}${
+                      event.gapPercent !== null ? ` (${event.gapPercent}%)` : ''
+                    }`,
+                },
+              ]}
+            />
+          )}
+        </Card>
+      </PageCard>
+    </PageContainer>
   );
 }

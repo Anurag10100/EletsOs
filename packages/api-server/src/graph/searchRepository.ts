@@ -1,4 +1,4 @@
-import type { Driver } from 'neo4j-driver';
+import neo4j, { type Driver } from 'neo4j-driver';
 import type { GraphRelationshipKind } from './types.js';
 import { nodeToString, withNeo4jSession } from './types.js';
 
@@ -102,14 +102,14 @@ export async function searchDirectory(
   filters: DirectorySearchFilters,
   limit = 50
 ): Promise<DirectorySearchResult[]> {
+  const limitInt = neo4j.int(Math.max(1, Math.trunc(limit)));
+
   return withNeo4jSession(driver, async (session) => {
     const personQuery = buildPersonSearchQuery(filters);
     const orgQuery = buildOrganizationSearchQuery(filters);
 
-    const [people, orgs] = await Promise.all([
-      session.run(personQuery.cypher, { ...personQuery.params, limit }),
-      session.run(orgQuery.cypher, { ...orgQuery.params, limit }),
-    ]);
+    const people = await session.run(personQuery.cypher, { ...personQuery.params, limit: limitInt });
+    const orgs = await session.run(orgQuery.cypher, { ...orgQuery.params, limit: limitInt });
 
     const results: DirectorySearchResult[] = [];
 

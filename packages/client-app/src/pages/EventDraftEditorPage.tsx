@@ -1,5 +1,13 @@
+import { Button, Card, Form, Input, Space, Spin, Tag } from 'antd';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  ErrorAlert,
+  PageCard,
+  PageContainer,
+  PageHeaderBlock,
+  SubtleText,
+} from '../components/pageLayout';
 import {
   activateEventDraft,
   discardEventDraft,
@@ -16,6 +24,8 @@ import {
 import { ApiError } from '../api/client';
 import { useNotifications } from '../notifications/NotificationContext';
 import { eventWorkspacePath, paths } from '../routes/paths';
+
+const { TextArea } = Input;
 
 /** Collapsible section editor with auto-save and per-section regeneration. */
 function parseRevenueTargets(context: Record<string, unknown>): string {
@@ -204,142 +214,136 @@ export function EventDraftEditorPage() {
   }
 
   if (loading) {
-    return <p>Loading event draft…</p>;
+    return <Spin tip="Loading event draft…" />;
   }
 
   if (!draft) {
     return (
-      <section className="page-card">
-        <p className="form-error">{error ?? 'Event draft not found.'}</p>
-        <Link to={paths.eventDrafts}>Back to drafts</Link>
-      </section>
+      <PageContainer>
+        <PageCard>
+          <ErrorAlert message={error ?? 'Event draft not found.'} />
+          <Link to={paths.eventDrafts}>Back to drafts</Link>
+        </PageCard>
+      </PageContainer>
     );
   }
 
   return (
-    <section className="page-card">
-      <header className="page-header">
-        <div>
-          <p className="page-header__subtitle">
-            <Link to={paths.eventDrafts}>Event drafts</Link>
-          </p>
-          <h1>{draft.title}</h1>
-          <p className="page-header__subtitle">
-            {draft.vertical} · {draft.status}
-            {draft.status === 'pending' ? ' — generating sections…' : ''}
-          </p>
-          {draft.status === 'ready' ? (
-            <div className="page-header__actions">
-              <button
-                type="button"
-                className="button button--primary"
-                disabled={activating}
-                onClick={() => void handleActivate()}
+    <PageContainer>
+      <PageCard>
+        <PageHeaderBlock
+          title={draft.title}
+          subtitle={
+            <>
+              <SubtleText>
+                <Link to={paths.eventDrafts}>Event drafts</Link>
+              </SubtleText>
+              <br />
+              {draft.vertical} · {draft.status}
+              {draft.status === 'pending' ? ' — generating sections…' : ''}
+            </>
+          }
+          actions={
+            draft.status === 'ready' ? (
+              <Space>
+                <Button type="primary" loading={activating} onClick={() => void handleActivate()}>
+                  {activating ? 'Activating…' : 'Activate event'}
+                </Button>
+                <Button loading={discarding} onClick={() => void handleDiscard()}>
+                  {discarding ? 'Discarding…' : 'Discard draft'}
+                </Button>
+              </Space>
+            ) : undefined
+          }
+        />
+
+        {draft.status === 'ready' ? (
+          <Card title="Activation requirements" size="small" style={{ marginTop: 24 }}>
+            <Form layout="vertical" style={{ maxWidth: 480 }}>
+              <Form.Item
+                label="Target date"
+                htmlFor="draft-target-date"
+                validateStatus={fieldError('targetDate') ? 'error' : undefined}
+                help={fieldError('targetDate')}
               >
-                {activating ? 'Activating…' : 'Activate event'}
-              </button>
-              <button
-                type="button"
-                className="button button--ghost"
-                disabled={discarding}
-                onClick={() => void handleDiscard()}
+                <Input
+                  id="draft-target-date"
+                  type="date"
+                  value={targetDate}
+                  onChange={(event) => setTargetDate(event.target.value)}
+                  onBlur={() => void saveMetadata()}
+                />
+              </Form.Item>
+
+              <Form.Item
+                label="Revenue target (INR)"
+                htmlFor="draft-revenue-target"
+                validateStatus={fieldError('revenueTargets') ? 'error' : undefined}
+                help={fieldError('revenueTargets')}
               >
-                {discarding ? 'Discarding…' : 'Discard draft'}
-              </button>
-            </div>
-          ) : null}
-        </div>
-      </header>
+                <Input
+                  id="draft-revenue-target"
+                  type="number"
+                  min={1}
+                  value={revenueTarget}
+                  onChange={(event) => setRevenueTarget(event.target.value)}
+                  onBlur={() => void saveMetadata()}
+                />
+              </Form.Item>
 
-      {draft.status === 'ready' ? (
-        <section className="knowledge-query-form">
-          <h2>Activation requirements</h2>
-          <label htmlFor="draft-target-date">Target date</label>
-          <input
-            id="draft-target-date"
-            type="date"
-            value={targetDate}
-            className={fieldError('targetDate') ? 'input--error' : undefined}
-            onChange={(event) => setTargetDate(event.target.value)}
-            onBlur={() => void saveMetadata()}
-          />
-          {fieldError('targetDate') ? <p className="form-error">{fieldError('targetDate')}</p> : null}
+              {savingMetadata ? <SubtleText>Saving requirements…</SubtleText> : null}
+            </Form>
+          </Card>
+        ) : null}
 
-          <label htmlFor="draft-revenue-target">Revenue target (INR)</label>
-          <input
-            id="draft-revenue-target"
-            type="number"
-            min="1"
-            value={revenueTarget}
-            className={fieldError('revenueTargets') ? 'input--error' : undefined}
-            onChange={(event) => setRevenueTarget(event.target.value)}
-            onBlur={() => void saveMetadata()}
-          />
-          {fieldError('revenueTargets') ? (
-            <p className="form-error">{fieldError('revenueTargets')}</p>
-          ) : null}
-          {savingMetadata ? <p className="page-header__subtitle">Saving requirements…</p> : null}
-        </section>
-      ) : null}
+        {draft.generationError ? <ErrorAlert message={draft.generationError} /> : null}
+        {error ? <ErrorAlert message={error} /> : null}
 
-      {draft.generationError ? <p className="form-error">{draft.generationError}</p> : null}
-      {error ? <p className="form-error">{error}</p> : null}
+        <Space direction="vertical" size="middle" style={{ width: '100%', marginTop: 16 }}>
+          {EVENT_DRAFT_SECTIONS.map((section) => {
+            const data = draft.sections[section];
+            const isOpen = openSections[section] ?? true;
+            return (
+              <Card key={section} size="small">
+                <Space style={{ width: '100%', justifyContent: 'space-between' }}>
+                  <Button type="link" onClick={() => setOpenSections((current) => ({ ...current, [section]: !isOpen }))}>
+                    {isOpen ? '▼' : '▶'} {SECTION_LABELS[section]}
+                  </Button>
+                  <Space>
+                    {data?.manuallyEdited ? <Tag>Edited</Tag> : <Tag color="blue">AI-generated</Tag>}
+                    {savingSection === section ? <SubtleText>Saving…</SubtleText> : null}
+                  </Space>
+                </Space>
 
-      <div className="knowledge-thread">
-        {EVENT_DRAFT_SECTIONS.map((section) => {
-          const data = draft.sections[section];
-          const isOpen = openSections[section] ?? true;
-          return (
-            <article key={section} className="knowledge-exchange">
-              <header className="knowledge-exchange__query">
-                <button
-                  type="button"
-                  className="button button--ghost"
-                  onClick={() =>
-                    setOpenSections((current) => ({ ...current, [section]: !isOpen }))
-                  }
-                >
-                  {isOpen ? '▼' : '▶'} {SECTION_LABELS[section]}
-                </button>
-                {data?.manuallyEdited ? (
-                  <span className="knowledge-citations__score">Edited</span>
-                ) : (
-                  <span className="knowledge-citations__score">AI-generated</span>
-                )}
-                {savingSection === section ? <span>Saving…</span> : null}
-              </header>
-
-              {isOpen ? (
-                <div className="knowledge-exchange__answer">
-                  <textarea
-                    rows={8}
-                    defaultValue={data?.content ?? ''}
-                    placeholder={
-                      draft.status === 'pending'
-                        ? 'Waiting for AI generation…'
-                        : 'Section content will appear here.'
-                    }
-                    onBlur={(event) => void handleSectionBlur(section, event.target.value)}
-                  />
-                  {data?.sources?.length ? (
-                    <p className="knowledge-exchange__note">
-                      Sources: {data.sources.join(', ')}
-                    </p>
-                  ) : null}
-                  <button
-                    type="button"
-                    className="button button--ghost"
-                    disabled={Boolean(data?.manuallyEdited) || regeneratingSection === section}
-                    onClick={() => void handleRegenerate(section)}
-                  >
-                    {regeneratingSection === section ? 'Regenerating…' : 'Regenerate section'}
-                  </button>
-                </div>
-              ) : null}
-            </article>
-          );
-        })}
-      </div>
-    </section>
+                {isOpen ? (
+                  <div style={{ marginTop: 12 }}>
+                    <TextArea
+                      rows={8}
+                      defaultValue={data?.content ?? ''}
+                      placeholder={
+                        draft.status === 'pending'
+                          ? 'Waiting for AI generation…'
+                          : 'Section content will appear here.'
+                      }
+                      onBlur={(event) => void handleSectionBlur(section, event.target.value)}
+                    />
+                    {data?.sources?.length ? (
+                      <SubtleText>Sources: {data.sources.join(', ')}</SubtleText>
+                    ) : null}
+                    <Button
+                      style={{ marginTop: 8 }}
+                      disabled={Boolean(data?.manuallyEdited) || regeneratingSection === section}
+                      onClick={() => void handleRegenerate(section)}
+                    >
+                      {regeneratingSection === section ? 'Regenerating…' : 'Regenerate section'}
+                    </Button>
+                  </div>
+                ) : null}
+              </Card>
+            );
+          })}
+        </Space>
+      </PageCard>
+    </PageContainer>
   );
 }

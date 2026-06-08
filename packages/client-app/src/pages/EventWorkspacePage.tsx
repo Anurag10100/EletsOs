@@ -1,5 +1,26 @@
-import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Button,
+  Card,
+  Col,
+  Form,
+  Input,
+  List,
+  Row,
+  Select,
+  Space,
+  Spin,
+  Typography,
+} from 'antd';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import {
+  ErrorAlert,
+  PageCard,
+  PageContainer,
+  PageHeaderBlock,
+  SubtleText,
+  SuccessAlert,
+} from '../components/pageLayout';
 import {
   acknowledgeRiskFlag,
   createEventTask,
@@ -17,6 +38,8 @@ import {
 import { useWorkspaceLiveRefresh } from '../apm/useWorkspaceLiveRefresh';
 import { ApiError } from '../api/client';
 import { paths } from '../routes/paths';
+
+const { Paragraph, Text, Title } = Typography;
 
 const STATUS_LABELS: Record<TaskStatus, string> = {
   todo: 'To do',
@@ -159,8 +182,7 @@ export function EventWorkspacePage() {
     }
   }
 
-  async function handleCreateTask(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function handleCreateTask() {
     if (!id || !newTitle.trim()) {
       return;
     }
@@ -233,206 +255,228 @@ export function EventWorkspacePage() {
   }
 
   if (loading) {
-    return <p>Loading event workspace…</p>;
+    return <Spin tip="Loading event workspace…" />;
   }
 
   if (!workspace) {
     return (
-      <section className="page-card">
-        <p className="form-error">{error ?? 'Event workspace not found.'}</p>
-      </section>
+      <PageContainer>
+        <PageCard>
+          <ErrorAlert message={error ?? 'Event workspace not found.'} />
+        </PageCard>
+      </PageContainer>
     );
   }
 
   return (
-    <section className="page-card">
-      <header className="page-header">
-        <div>
-          <p className="page-header__subtitle">
-            <Link to={paths.eventDrafts}>Events</Link>
-          </p>
-          <h1>{workspace.event.title}</h1>
-          <p className="page-header__subtitle">
-            {workspace.event.vertical ?? 'Event'} · {workspace.tasks.length} tasks
-            {workspace.event.eventDate ? ` · ${formatDate(workspace.event.eventDate)}` : ''}
-          </p>
-        </div>
-      </header>
-
-      {error ? <p className="form-error">{error}</p> : null}
-      {message ? <p className="directory-message">{message}</p> : null}
-
-      <section className="knowledge-exchange">
-        <h2>Status reports</h2>
-        <button
-          type="button"
-          disabled={reportGenerating}
-          onClick={() => void handleGenerateStatusReport()}
-        >
-          {reportGenerating ? 'Generating report…' : 'Generate status report'}
-        </button>
-        {selectedReport ? (
-          <div>
-            <p className="page-header__subtitle">
-              Captured {new Date(selectedReport.generatedAt).toLocaleString()} ·{' '}
-              {selectedReport.summary.completionPercent}% complete ·{' '}
-              {selectedReport.summary.tasksOverdue} overdue ·{' '}
-              {selectedReport.summary.activeRiskFlags} active risks
-            </p>
-            <pre className="page-card">{selectedReport.content}</pre>
-            <button type="button" onClick={() => handleDownloadReport(selectedReport)}>
-              Download report
-            </button>
-          </div>
-        ) : (
-          <p className="page-header__subtitle">No status reports yet.</p>
-        )}
-        {reports.length > 1 ? (
-          <ul className="directory-list">
-            {reports.map((report) => (
-              <li key={report.id} className="directory-list__item">
-                <button type="button" onClick={() => setSelectedReport(report)}>
-                  {new Date(report.generatedAt).toLocaleString()}
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </section>
-
-      {workspace.riskFlags.length > 0 ? (
-        <section className="knowledge-exchange directory-error">
-          <h2>Active risks</h2>
-          <ul>
-            {workspace.riskFlags.map((flag) => (
-              <li key={flag.id}>
-                <strong>{flag.severity}</strong> — {flag.reason}
-                {flag.acknowledgedAt ? (
-                  <p className="page-header__subtitle">
-                    Acknowledged {new Date(flag.acknowledgedAt).toLocaleString()}
-                    {flag.acknowledgmentNote ? ` — ${flag.acknowledgmentNote}` : ''}
-                  </p>
-                ) : (
-                  <div>
-                    <input
-                      value={ackNotes[flag.id] ?? ''}
-                      placeholder="Optional note"
-                      onChange={(event) =>
-                        setAckNotes((current) => ({ ...current, [flag.id]: event.target.value }))
-                      }
-                    />
-                    <button type="button" onClick={() => void handleAcknowledgeRisk(flag.id)}>
-                      Acknowledge
-                    </button>
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      {!workspace.hasTasks ? (
-        <section className="knowledge-exchange">
-          <h2>No tasks yet</h2>
-          <p className="page-header__subtitle">
-            Generate tasks from the activated event plan or add tasks manually.
-          </p>
-          <button type="button" disabled={generating} onClick={() => void handleGenerateTasks()}>
-            {generating ? 'Generating…' : 'Generate from plan'}
-          </button>
-        </section>
-      ) : null}
-
-      <form className="directory-card" onSubmit={(event) => void handleCreateTask(event)}>
-        <h2>Add task</h2>
-        <input
-          value={newTitle}
-          onChange={(event) => setNewTitle(event.target.value)}
-          placeholder="Task title"
-          required
+    <PageContainer>
+      <PageCard>
+        <PageHeaderBlock
+          title={workspace.event.title}
+          subtitle={
+            <>
+              <SubtleText>
+                <Link to={paths.eventDrafts}>Events</Link>
+              </SubtleText>
+              <br />
+              {workspace.event.vertical ?? 'Event'} · {workspace.tasks.length} tasks
+              {workspace.event.eventDate ? ` · ${formatDate(workspace.event.eventDate)}` : ''}
+            </>
+          }
         />
-        <input
-          type="date"
-          value={newDueDate}
-          onChange={(event) => setNewDueDate(event.target.value)}
-        />
-        <select value={newMilestoneId} onChange={(event) => setNewMilestoneId(event.target.value)}>
-          <option value="">Unassigned milestone</option>
-          {workspace.milestones.map((milestone) => (
-            <option key={milestone.id} value={milestone.id}>
-              {milestone.title}
-            </option>
-          ))}
-        </select>
-        <button type="submit">Add task</button>
-      </form>
 
-      {groupedTasks.map((group) => (
-        <section key={group.key} className="knowledge-exchange">
-          <h2>{group.title}</h2>
-          {group.tasks.length === 0 ? (
-            <p className="page-header__subtitle">No tasks in this milestone.</p>
+        {error ? <ErrorAlert message={error} /> : null}
+        {message ? <SuccessAlert message={message} /> : null}
+
+        <Card title="Status reports" size="small" style={{ marginTop: 24 }}>
+          <Button loading={reportGenerating} onClick={() => void handleGenerateStatusReport()}>
+            {reportGenerating ? 'Generating report…' : 'Generate status report'}
+          </Button>
+          {selectedReport ? (
+            <div style={{ marginTop: 16 }}>
+              <SubtleText>
+                Captured {new Date(selectedReport.generatedAt).toLocaleString()} ·{' '}
+                {selectedReport.summary.completionPercent}% complete ·{' '}
+                {selectedReport.summary.tasksOverdue} overdue ·{' '}
+                {selectedReport.summary.activeRiskFlags} active risks
+              </SubtleText>
+              <Paragraph
+                style={{
+                  whiteSpace: 'pre-wrap',
+                  fontFamily: 'monospace',
+                  marginTop: 8,
+                  padding: 12,
+                  background: '#fafafa',
+                  borderRadius: 4,
+                }}
+              >
+                {selectedReport.content}
+              </Paragraph>
+              <Button onClick={() => handleDownloadReport(selectedReport)}>Download report</Button>
+            </div>
           ) : (
-            <ul className="directory-list">
-              {group.tasks.map((task) => (
-                <li
-                  key={task.id}
-                  className={`directory-list__item${task.overdue ? ' directory-error' : ''}`}
-                >
-                  <strong>{task.title}</strong>
-                  {task.generatedBySystem ? (
-                    <span className="page-header__subtitle"> · System-generated</span>
-                  ) : null}
-                  <p className="page-header__subtitle">
-                    Due {formatDate(task.dueDate)}
-                    {task.overdue ? ' · Overdue' : ''}
-                    {task.blockedByIncomplete ? ' · Blocked by dependencies' : ''}
-                  </p>
-                  <label>
-                    Status{' '}
-                    <select
-                      value={task.status}
-                      onChange={(event) =>
-                        void handleStatusChange(task.id, event.target.value as TaskStatus)
-                      }
-                    >
-                      {(Object.keys(STATUS_LABELS) as TaskStatus[]).map((status) => (
-                        <option key={status} value={status}>
-                          {STATUS_LABELS[status]}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    Owner{' '}
-                    <select
-                      value={task.assigneeId ?? ''}
-                      onChange={(event) => void handleAssign(task.id, event.target.value)}
-                    >
-                      <option value="">Unassigned</option>
-                      {workspace.assignees.map((assignee) => (
-                        <option key={assignee.id} value={assignee.id}>
-                          {assignee.displayName}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  {deleteConfirm === task.id ? (
-                    <button type="button" onClick={() => void handleDelete(task.id, true)}>
-                      Confirm delete
-                    </button>
-                  ) : (
-                    <button type="button" onClick={() => void handleDelete(task.id)}>
-                      Delete
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <SubtleText>No status reports yet.</SubtleText>
           )}
-        </section>
-      ))}
-    </section>
+          {reports.length > 1 ? (
+            <List
+              size="small"
+              style={{ marginTop: 12 }}
+              dataSource={reports}
+              renderItem={(report) => (
+                <List.Item>
+                  <Button type="link" onClick={() => setSelectedReport(report)}>
+                    {new Date(report.generatedAt).toLocaleString()}
+                  </Button>
+                </List.Item>
+              )}
+            />
+          ) : null}
+        </Card>
+
+        {workspace.riskFlags.length > 0 ? (
+          <Card size="small" style={{ marginTop: 16 }}>
+            <Title level={2} style={{ marginTop: 0 }}>
+              Active risks
+            </Title>
+            <List
+              dataSource={workspace.riskFlags}
+              renderItem={(flag) => (
+                <List.Item>
+                  <Space direction="vertical" align="start">
+                    <Text>
+                      <Text strong>{flag.severity}</Text> — {flag.reason}
+                    </Text>
+                    {flag.acknowledgedAt ? (
+                      <SubtleText>
+                        Acknowledged {new Date(flag.acknowledgedAt).toLocaleString()}
+                        {flag.acknowledgmentNote ? ` — ${flag.acknowledgmentNote}` : ''}
+                      </SubtleText>
+                    ) : (
+                      <Space>
+                        <Input
+                          value={ackNotes[flag.id] ?? ''}
+                          placeholder="Optional note"
+                          onChange={(event) =>
+                            setAckNotes((current) => ({ ...current, [flag.id]: event.target.value }))
+                          }
+                        />
+                        <Button onClick={() => void handleAcknowledgeRisk(flag.id)}>Acknowledge</Button>
+                      </Space>
+                    )}
+                  </Space>
+                </List.Item>
+              )}
+            />
+          </Card>
+        ) : null}
+
+        {!workspace.hasTasks ? (
+          <Card title="No tasks yet" size="small" style={{ marginTop: 16 }}>
+            <SubtleText>Generate tasks from the activated event plan or add tasks manually.</SubtleText>
+            <Button loading={generating} onClick={() => void handleGenerateTasks()} style={{ marginTop: 12 }}>
+              {generating ? 'Generating…' : 'Generate from plan'}
+            </Button>
+          </Card>
+        ) : null}
+
+        <Card title="Add task" size="small" style={{ marginTop: 16 }}>
+          <Form layout="vertical" onFinish={() => void handleCreateTask()}>
+            <Row gutter={16}>
+              <Col xs={24} md={8}>
+                <Form.Item label="Task title" required>
+                  <Input
+                    value={newTitle}
+                    onChange={(event) => setNewTitle(event.target.value)}
+                    placeholder="Task title"
+                  />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={8}>
+                <Form.Item label="Due date">
+                  <Input type="date" value={newDueDate} onChange={(event) => setNewDueDate(event.target.value)} />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={8}>
+                <Form.Item label="Milestone">
+                  <Select
+                    value={newMilestoneId || undefined}
+                    placeholder="Unassigned milestone"
+                    onChange={(value) => setNewMilestoneId(value ?? '')}
+                    allowClear
+                    options={workspace.milestones.map((milestone) => ({
+                      value: milestone.id,
+                      label: milestone.title,
+                    }))}
+                  />
+                </Form.Item>
+              </Col>
+            </Row>
+            <Button type="primary" htmlType="submit">
+              Add task
+            </Button>
+          </Form>
+        </Card>
+
+        {groupedTasks.map((group) => (
+          <Card key={group.key} title={group.title} size="small" style={{ marginTop: 16 }}>
+            {group.tasks.length === 0 ? (
+              <SubtleText>No tasks in this milestone.</SubtleText>
+            ) : (
+              <List
+                dataSource={group.tasks}
+                renderItem={(task) => (
+                  <List.Item>
+                    <Space direction="vertical" align="start" style={{ width: '100%' }}>
+                      <Text strong={task.overdue}>{task.title}</Text>
+                      {task.generatedBySystem ? <SubtleText>System-generated</SubtleText> : null}
+                      <SubtleText>
+                        Due {formatDate(task.dueDate)}
+                        {task.overdue ? ' · Overdue' : ''}
+                        {task.blockedByIncomplete ? ' · Blocked by dependencies' : ''}
+                      </SubtleText>
+                      <Space wrap>
+                        <Form.Item label="Status" style={{ marginBottom: 0 }}>
+                          <Select
+                            value={task.status}
+                            onChange={(value) => void handleStatusChange(task.id, value as TaskStatus)}
+                            style={{ minWidth: 140 }}
+                            options={(Object.keys(STATUS_LABELS) as TaskStatus[]).map((status) => ({
+                              value: status,
+                              label: STATUS_LABELS[status],
+                            }))}
+                          />
+                        </Form.Item>
+                        <Form.Item label="Owner" style={{ marginBottom: 0 }}>
+                          <Select
+                            value={task.assigneeId ?? undefined}
+                            placeholder="Unassigned"
+                            onChange={(value) => void handleAssign(task.id, value ?? '')}
+                            allowClear
+                            style={{ minWidth: 160 }}
+                            options={workspace.assignees.map((assignee) => ({
+                              value: assignee.id,
+                              label: assignee.displayName,
+                            }))}
+                          />
+                        </Form.Item>
+                        {deleteConfirm === task.id ? (
+                          <Button danger onClick={() => void handleDelete(task.id, true)}>
+                            Confirm delete
+                          </Button>
+                        ) : (
+                          <Button danger onClick={() => void handleDelete(task.id)}>
+                            Delete
+                          </Button>
+                        )}
+                      </Space>
+                    </Space>
+                  </List.Item>
+                )}
+              />
+            )}
+          </Card>
+        ))}
+      </PageCard>
+    </PageContainer>
   );
 }

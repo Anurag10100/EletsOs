@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { DuplicatesPage } from './DuplicatesPage';
+import { renderWithAntd } from '../test/renderWithRouter';
 
 vi.mock('../auth/AuthContext', () => ({
   useAuth: () => ({ user: { role: 'manager' }, isAuthenticated: true, isLoading: false }),
@@ -26,7 +27,7 @@ vi.mock('../graph/api', () => ({
 
 describe('DuplicatesPage', () => {
   it('renders the duplicate review queue', async () => {
-    render(
+    renderWithAntd(
       <MemoryRouter initialEntries={['/duplicates']}>
         <Routes>
           <Route path="/duplicates" element={<DuplicatesPage />} />

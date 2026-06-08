@@ -1,10 +1,10 @@
-import type { Driver } from 'neo4j-driver';
+import neo4j, { type Driver } from 'neo4j-driver';
 import type { DirectoryRecord, PaginatedResult } from './types.js';
 import { nodeToString, withNeo4jSession } from './types.js';
 
 function parsePagination(pageRaw: unknown, pageSizeRaw: unknown): { page: number; pageSize: number; skip: number } {
-  const page = Math.max(1, Number(pageRaw) || 1);
-  const pageSize = Math.min(100, Math.max(1, Number(pageSizeRaw) || 20));
+  const page = Math.max(1, Math.trunc(Number(pageRaw)) || 1);
+  const pageSize = Math.min(100, Math.max(1, Math.trunc(Number(pageSizeRaw)) || 20));
   return { page, pageSize, skip: (page - 1) * pageSize };
 }
 
@@ -27,7 +27,7 @@ export async function listPeopleDirectory(
               org.name AS primaryOrganization, toString(p.updatedAt) AS updatedAt
        ORDER BY p.updatedAt DESC
        SKIP $skip LIMIT $pageSize`,
-      { skip, pageSize }
+      { skip: neo4j.int(skip), pageSize: neo4j.int(pageSize) }
     );
 
     const items: DirectoryRecord[] = result.records.map((record) => ({
@@ -81,7 +81,7 @@ export async function listOrganizationsDirectory(
               toString(o.sponsorScoreUpdatedAt) AS sponsorScoreUpdatedAt
        ${orderClause}
        SKIP $skip LIMIT $pageSize`,
-      { skip, pageSize, minScore }
+      { skip: neo4j.int(skip), pageSize: neo4j.int(pageSize), minScore }
     );
 
     const items: DirectoryRecord[] = result.records.map((record) => ({

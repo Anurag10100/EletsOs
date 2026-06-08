@@ -1,4 +1,25 @@
-import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Button,
+  Card,
+  Col,
+  Form,
+  Input,
+  List,
+  Row,
+  Select,
+  Space,
+  Spin,
+  Tag,
+  Typography,
+} from 'antd';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ErrorAlert,
+  PageCard,
+  PageContainer,
+  PageHeaderBlock,
+  SubtleText,
+} from '../components/pageLayout';
 import {
   createDeal,
   getDeal,
@@ -14,6 +35,8 @@ import {
   type DealSyncConflict,
 } from '../deals/api';
 import { useAuth } from '../auth/AuthContext';
+
+const { Text } = Typography;
 
 function formatAmount(value: string | null): string {
   if (!value) {
@@ -116,13 +139,11 @@ export function PipelinePage() {
       .catch(() => setError('Unable to load deal details.'));
   }, [selectedDealId]);
 
-  function handleFilterSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function handleFilterSubmit() {
     void loadPipeline();
   }
 
-  async function handleCreateDeal(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function handleCreateDeal() {
     if (!newName.trim() || !newEventId || !newOrganizationId || creating) {
       return;
     }
@@ -178,237 +199,232 @@ export function PipelinePage() {
   }
 
   return (
-    <section className="page-card">
-      <header className="page-header">
-        <div>
-          <h1>Revenue Pipeline</h1>
-          <p className="page-header__subtitle">
-            Active deals by stage — stale after {staleDays} days without activity.
-          </p>
-        </div>
-        <button type="button" className="button button--primary" onClick={() => setShowCreate(true)}>
-          New deal
-        </button>
-      </header>
+    <PageContainer>
+      <PageCard>
+        <PageHeaderBlock
+          title="Revenue Pipeline"
+          subtitle={`Active deals by stage — stale after ${staleDays} days without activity.`}
+          actions={
+            <Button type="primary" onClick={() => setShowCreate(true)}>
+              New deal
+            </Button>
+          }
+        />
 
-      <form className="knowledge-query-form" onSubmit={(event) => void handleFilterSubmit(event)}>
-        <label htmlFor="pipeline-event">Event</label>
-        <select id="pipeline-event" value={eventId} onChange={(event) => setEventId(event.target.value)}>
-          <option value="">All events</option>
-          {events.map((event) => (
-            <option key={event.id} value={event.id}>
-              {event.title}
-            </option>
+        <Form layout="vertical" onFinish={handleFilterSubmit} style={{ marginTop: 24 }}>
+          <Row gutter={16}>
+            <Col xs={24} sm={12} md={8}>
+              <Form.Item label="Event" htmlFor="pipeline-event">
+                <Select
+                  id="pipeline-event"
+                  value={eventId || undefined}
+                  placeholder="All events"
+                  onChange={(value) => setEventId(value ?? '')}
+                  allowClear
+                  options={[
+                    { value: '', label: 'All events' },
+                    ...events.map((event) => ({ value: event.id, label: event.title })),
+                  ]}
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12} md={8}>
+              <Form.Item label="Owner ID" htmlFor="pipeline-owner">
+                <Input
+                  id="pipeline-owner"
+                  value={ownerId}
+                  onChange={(event) => setOwnerId(event.target.value)}
+                  placeholder={user?.id ?? 'Owner user id'}
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12} md={8}>
+              <Form.Item label="Stage" htmlFor="pipeline-stage">
+                <Select
+                  id="pipeline-stage"
+                  value={stageFilter || undefined}
+                  placeholder="All stages"
+                  onChange={(value) => setStageFilter((value ?? '') as DealStage | '')}
+                  allowClear
+                  options={[
+                    { value: '', label: 'All stages' },
+                    ...PIPELINE_STAGES.map((stage) => ({ value: stage, label: STAGE_LABELS[stage] })),
+                  ]}
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12} md={8}>
+              <Form.Item label="Min value" htmlFor="pipeline-min">
+                <Input
+                  id="pipeline-min"
+                  type="number"
+                  value={amountMin}
+                  onChange={(event) => setAmountMin(event.target.value)}
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12} md={8}>
+              <Form.Item label="Max value" htmlFor="pipeline-max">
+                <Input
+                  id="pipeline-max"
+                  type="number"
+                  value={amountMax}
+                  onChange={(event) => setAmountMax(event.target.value)}
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12} md={8}>
+              <Form.Item label=" ">
+                <Button htmlType="submit">Apply filters</Button>
+              </Form.Item>
+            </Col>
+          </Row>
+        </Form>
+
+        {error ? <ErrorAlert message={error} /> : null}
+        {loading ? <Spin tip="Loading pipeline…" style={{ marginTop: 16 }} /> : null}
+
+        {!loading && deals.length === 0 ? (
+          <SubtleText>No deals yet. Create your first deal to start building the pipeline.</SubtleText>
+        ) : null}
+
+        <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
+          {stages.map((stage) => (
+            <Col key={stage} xs={24} md={12} lg={8}>
+              <Card
+                size="small"
+                title={
+                  <Space>
+                    <Text strong>{STAGE_LABELS[stage]}</Text>
+                    <Tag>{(dealsByStage.get(stage) ?? []).length} deals</Tag>
+                  </Space>
+                }
+              >
+                <List
+                  dataSource={dealsByStage.get(stage) ?? []}
+                  locale={{ emptyText: 'No deals' }}
+                  renderItem={(deal) => (
+                    <List.Item>
+                      <Space direction="vertical" size={0}>
+                        <Button type="link" style={{ padding: 0, height: 'auto' }} onClick={() => setSelectedDealId(deal.id)}>
+                          <Text strong>{deal.name}</Text>
+                        </Button>
+                        <SubtleText>
+                          {formatAmount(deal.amount)} · {deal.eventTitle ?? 'No event'} ·{' '}
+                          {deal.ownerName ?? 'Unassigned'} · {formatDate(deal.lastActivityAt)}
+                        </SubtleText>
+                        {deal.stale ? <Tag color="error">Stale</Tag> : null}
+                        {deal.hasOpenConflict ? <Tag color="warning">Sync conflict</Tag> : null}
+                      </Space>
+                    </List.Item>
+                  )}
+                />
+              </Card>
+            </Col>
           ))}
-        </select>
+        </Row>
 
-        <label htmlFor="pipeline-owner">Owner ID</label>
-        <input
-          id="pipeline-owner"
-          value={ownerId}
-          onChange={(event) => setOwnerId(event.target.value)}
-          placeholder={user?.id ?? 'Owner user id'}
-        />
+        {selectedDeal ? (
+          <Card title={selectedDeal.name} style={{ marginTop: 24 }}>
+            <SubtleText>
+              {STAGE_LABELS[selectedDeal.stage]} · {formatAmount(selectedDeal.amount)} ·{' '}
+              {selectedDeal.eventTitle ?? 'No event'}
+            </SubtleText>
+            <SubtleText>
+              Owner: {selectedDeal.ownerName ?? 'Unassigned'} · Last activity:{' '}
+              {formatDate(selectedDeal.lastActivityAt)}
+            </SubtleText>
 
-        <label htmlFor="pipeline-stage">Stage</label>
-        <select
-          id="pipeline-stage"
-          value={stageFilter}
-          onChange={(event) => setStageFilter(event.target.value as DealStage | '')}
-        >
-          <option value="">All stages</option>
-          {PIPELINE_STAGES.map((stage) => (
-            <option key={stage} value={stage}>
-              {STAGE_LABELS[stage]}
-            </option>
-          ))}
-        </select>
+            <Space style={{ marginTop: 16 }}>
+              <Button type="primary" onClick={() => void handleStageAction('won')}>
+                Mark won
+              </Button>
+              <Button onClick={() => void handleStageAction('lost')}>Mark lost</Button>
+              <Button onClick={() => setSelectedDealId(null)}>Close</Button>
+            </Space>
 
-        <label htmlFor="pipeline-min">Min value</label>
-        <input
-          id="pipeline-min"
-          type="number"
-          value={amountMin}
-          onChange={(event) => setAmountMin(event.target.value)}
-        />
+            {conflicts.length > 0 ? (
+              <>
+                <Typography.Title level={5} style={{ marginTop: 24 }}>
+                  HubSpot sync conflicts
+                </Typography.Title>
+                {conflicts.map((conflict) => (
+                  <Card key={conflict.id} size="small" style={{ marginTop: 8 }}>
+                    <p>
+                      <Text strong>{conflict.fieldName}</Text>
+                    </p>
+                    <p>EletsOS: {String(conflict.localValue)}</p>
+                    <p>HubSpot: {String(conflict.remoteValue)}</p>
+                    <Space>
+                      <Button onClick={() => void handleResolveConflict(conflict.id, 'local')}>
+                        Keep EletsOS
+                      </Button>
+                      <Button onClick={() => void handleResolveConflict(conflict.id, 'remote')}>
+                        Keep HubSpot
+                      </Button>
+                    </Space>
+                  </Card>
+                ))}
+              </>
+            ) : null}
+          </Card>
+        ) : null}
 
-        <label htmlFor="pipeline-max">Max value</label>
-        <input
-          id="pipeline-max"
-          type="number"
-          value={amountMax}
-          onChange={(event) => setAmountMax(event.target.value)}
-        />
+        {showCreate ? (
+          <Card title="Create deal" style={{ marginTop: 24 }}>
+            <Form layout="vertical" onFinish={() => void handleCreateDeal()} style={{ maxWidth: 480 }}>
+              <Form.Item label="Deal name" htmlFor="deal-name" required>
+                <Input id="deal-name" value={newName} onChange={(event) => setNewName(event.target.value)} />
+              </Form.Item>
 
-        <button type="submit" className="button button--ghost">
-          Apply filters
-        </button>
-      </form>
+              <Form.Item label="Event" htmlFor="deal-event" required>
+                <Select
+                  id="deal-event"
+                  value={newEventId || undefined}
+                  placeholder="Select event"
+                  onChange={(value) => setNewEventId(value ?? '')}
+                  options={events.map((event) => ({ value: event.id, label: event.title }))}
+                />
+              </Form.Item>
 
-      {error ? <p className="form-error">{error}</p> : null}
-      {loading ? <p>Loading pipeline…</p> : null}
+              <Form.Item label="Sponsor organization" htmlFor="deal-org" required>
+                <Select
+                  id="deal-org"
+                  value={newOrganizationId || undefined}
+                  placeholder="Select organization"
+                  onChange={(value) => setNewOrganizationId(value ?? '')}
+                  options={organizations.map((org) => ({ value: org.id, label: org.name }))}
+                />
+              </Form.Item>
 
-      {!loading && deals.length === 0 ? (
-        <p className="page-header__subtitle">
-          No deals yet. Create your first deal to start building the pipeline.
-        </p>
-      ) : null}
+              <Form.Item label="Stage" htmlFor="deal-stage">
+                <Select
+                  id="deal-stage"
+                  value={newStage}
+                  onChange={(value) => setNewStage(value as DealStage)}
+                  options={PIPELINE_STAGES.map((stage) => ({ value: stage, label: STAGE_LABELS[stage] }))}
+                />
+              </Form.Item>
 
-      <div className="knowledge-thread">
-        {stages.map((stage) => (
-          <section key={stage} className="knowledge-exchange">
-            <header className="knowledge-exchange__query">
-              <strong>{STAGE_LABELS[stage]}</strong>
-              <span className="knowledge-citations__score">
-                {(dealsByStage.get(stage) ?? []).length} deals
-              </span>
-            </header>
-            <ul className="directory-list">
-              {(dealsByStage.get(stage) ?? []).map((deal) => (
-                <li key={deal.id} className="directory-list__item">
-                  <button type="button" onClick={() => setSelectedDealId(deal.id)}>
-                    <strong>{deal.name}</strong>
-                  </button>
-                  <span className="page-header__subtitle">
-                    {formatAmount(deal.amount)} · {deal.eventTitle ?? 'No event'} ·{' '}
-                    {deal.ownerName ?? 'Unassigned'} · {formatDate(deal.lastActivityAt)}
-                  </span>
-                  {deal.stale ? <span className="form-error">Stale</span> : null}
-                  {deal.hasOpenConflict ? <span className="form-error">Sync conflict</span> : null}
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
+              <Form.Item label="Value (INR)" htmlFor="deal-amount">
+                <Input
+                  id="deal-amount"
+                  type="number"
+                  value={newAmount}
+                  onChange={(event) => setNewAmount(event.target.value)}
+                />
+              </Form.Item>
 
-      {selectedDeal ? (
-        <aside className="page-card">
-          <h2>{selectedDeal.name}</h2>
-          <p className="page-header__subtitle">
-            {STAGE_LABELS[selectedDeal.stage]} · {formatAmount(selectedDeal.amount)} ·{' '}
-            {selectedDeal.eventTitle ?? 'No event'}
-          </p>
-          <p className="page-header__subtitle">
-            Owner: {selectedDeal.ownerName ?? 'Unassigned'} · Last activity:{' '}
-            {formatDate(selectedDeal.lastActivityAt)}
-          </p>
-
-          <div className="page-header__actions">
-            <button type="button" className="button button--primary" onClick={() => void handleStageAction('won')}>
-              Mark won
-            </button>
-            <button type="button" className="button button--ghost" onClick={() => void handleStageAction('lost')}>
-              Mark lost
-            </button>
-            <button type="button" className="button button--ghost" onClick={() => setSelectedDealId(null)}>
-              Close
-            </button>
-          </div>
-
-          {conflicts.length > 0 ? (
-            <section>
-              <h3>HubSpot sync conflicts</h3>
-              {conflicts.map((conflict) => (
-                <article key={conflict.id} className="knowledge-exchange">
-                  <p>
-                    <strong>{conflict.fieldName}</strong>
-                  </p>
-                  <p>EletsOS: {String(conflict.localValue)}</p>
-                  <p>HubSpot: {String(conflict.remoteValue)}</p>
-                  <div className="page-header__actions">
-                    <button
-                      type="button"
-                      className="button button--ghost"
-                      onClick={() => void handleResolveConflict(conflict.id, 'local')}
-                    >
-                      Keep EletsOS
-                    </button>
-                    <button
-                      type="button"
-                      className="button button--ghost"
-                      onClick={() => void handleResolveConflict(conflict.id, 'remote')}
-                    >
-                      Keep HubSpot
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </section>
-          ) : null}
-        </aside>
-      ) : null}
-
-      {showCreate ? (
-        <form className="knowledge-query-form" onSubmit={(event) => void handleCreateDeal(event)}>
-          <h2>Create deal</h2>
-          <label htmlFor="deal-name">Deal name</label>
-          <input
-            id="deal-name"
-            value={newName}
-            onChange={(event) => setNewName(event.target.value)}
-            required
-          />
-
-          <label htmlFor="deal-event">Event</label>
-          <select
-            id="deal-event"
-            value={newEventId}
-            onChange={(event) => setNewEventId(event.target.value)}
-            required
-          >
-            <option value="">Select event</option>
-            {events.map((event) => (
-              <option key={event.id} value={event.id}>
-                {event.title}
-              </option>
-            ))}
-          </select>
-
-          <label htmlFor="deal-org">Sponsor organization</label>
-          <select
-            id="deal-org"
-            value={newOrganizationId}
-            onChange={(event) => setNewOrganizationId(event.target.value)}
-            required
-          >
-            <option value="">Select organization</option>
-            {organizations.map((org) => (
-              <option key={org.id} value={org.id}>
-                {org.name}
-              </option>
-            ))}
-          </select>
-
-          <label htmlFor="deal-stage">Stage</label>
-          <select
-            id="deal-stage"
-            value={newStage}
-            onChange={(event) => setNewStage(event.target.value as DealStage)}
-          >
-            {PIPELINE_STAGES.map((stage) => (
-              <option key={stage} value={stage}>
-                {STAGE_LABELS[stage]}
-              </option>
-            ))}
-          </select>
-
-          <label htmlFor="deal-amount">Value (INR)</label>
-          <input
-            id="deal-amount"
-            type="number"
-            value={newAmount}
-            onChange={(event) => setNewAmount(event.target.value)}
-          />
-
-          <button type="submit" className="button button--primary" disabled={creating}>
-            {creating ? 'Creating…' : 'Create deal'}
-          </button>
-          <button type="button" className="button button--ghost" onClick={() => setShowCreate(false)}>
-            Cancel
-          </button>
-        </form>
-      ) : null}
-    </section>
+              <Space>
+                <Button type="primary" htmlType="submit" loading={creating}>
+                  {creating ? 'Creating…' : 'Create deal'}
+                </Button>
+                <Button onClick={() => setShowCreate(false)}>Cancel</Button>
+              </Space>
+            </Form>
+          </Card>
+        ) : null}
+      </PageCard>
+    </PageContainer>
   );
 }

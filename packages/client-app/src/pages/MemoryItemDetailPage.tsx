@@ -1,5 +1,24 @@
-import { FormEvent, useEffect, useState } from 'react';
+import {
+  Button,
+  Card,
+  Form,
+  Input,
+  List,
+  Select,
+  Space,
+  Spin,
+  Typography,
+} from 'antd';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  ErrorAlert,
+  PageCard,
+  PageContainer,
+  PageHeaderBlock,
+  SuccessAlert,
+  SubtleText,
+} from '../components/pageLayout';
 import {
   confirmMemoryLink,
   getMemoryItem,
@@ -10,6 +29,8 @@ import {
 import type { MemoryContentType, MemoryItemDetail } from '../memory/api';
 import { entityProfilePath } from '../graph/types';
 import { memoryItemPath, paths } from '../routes/paths';
+
+const { Title, Paragraph, Text } = Typography;
 
 /** Memory item detail and upload flow. */
 export function MemoryItemDetailPage() {
@@ -37,8 +58,7 @@ export function MemoryItemDetailPage() {
       .finally(() => setLoading(false));
   }, [id, isUpload]);
 
-  async function handleUpload(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function handleUpload() {
     if (!file || !title.trim()) {
       setError('Title and file are required.');
       return;
@@ -97,74 +117,74 @@ export function MemoryItemDetailPage() {
 
   if (isUpload) {
     return (
-      <section className="page-card">
-        <header className="page-header">
-          <div>
-            <h1>Upload content</h1>
-            <p className="page-header__subtitle">
-              Add a title, content type, and date before saving. Processing runs asynchronously.
-            </p>
-          </div>
-          <Link to={paths.library} className="button button--ghost">
-            Back to library
-          </Link>
-        </header>
+      <PageContainer>
+        <PageCard>
+          <PageHeaderBlock
+            title="Upload content"
+            subtitle="Add a title, content type, and date before saving. Processing runs asynchronously."
+            actions={
+              <Link to={paths.library}>
+                <Button>Back to library</Button>
+              </Link>
+            }
+          />
 
-        <form className="stack-form" onSubmit={(event) => void handleUpload(event)}>
-          <label>
-            Title
-            <input value={title} onChange={(event) => setTitle(event.target.value)} required />
-          </label>
-          <label>
-            Content type
-            <select
-              value={contentType}
-              onChange={(event) => setContentType(event.target.value as MemoryContentType)}
-            >
-              <option value="document">Document</option>
-              <option value="note">Note</option>
-              <option value="audio">Audio</option>
-              <option value="video">Video</option>
-            </select>
-          </label>
-          <label>
-            Content date
-            <input type="date" value={contentAt} onChange={(event) => setContentAt(event.target.value)} />
-          </label>
-          <label>
-            File
-            <input
-              type="file"
-              accept=".pdf,.doc,.docx,.txt,.md,.mp3,.wav,.m4a,.mp4,.mov,.webm"
-              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-              required
-            />
-          </label>
-          {error ? <p className="form-error">{error}</p> : null}
-          <button type="submit" className="button button--primary" disabled={uploading}>
-            {uploading ? 'Uploading…' : 'Save and process'}
-          </button>
-        </form>
-      </section>
+          <Form layout="vertical" onFinish={() => void handleUpload()} style={{ marginTop: 24, maxWidth: 480 }}>
+            <Form.Item label="Title" required>
+              <Input value={title} onChange={(event) => setTitle(event.target.value)} />
+            </Form.Item>
+            <Form.Item label="Content type">
+              <Select
+                value={contentType}
+                onChange={(value) => setContentType(value as MemoryContentType)}
+                options={[
+                  { value: 'document', label: 'Document' },
+                  { value: 'note', label: 'Note' },
+                  { value: 'audio', label: 'Audio' },
+                  { value: 'video', label: 'Video' },
+                ]}
+              />
+            </Form.Item>
+            <Form.Item label="Content date">
+              <Input type="date" value={contentAt} onChange={(event) => setContentAt(event.target.value)} />
+            </Form.Item>
+            <Form.Item label="File" required>
+              <Input
+                type="file"
+                accept=".pdf,.doc,.docx,.txt,.md,.mp3,.wav,.m4a,.mp4,.mov,.webm"
+                onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+              />
+            </Form.Item>
+            {error ? <ErrorAlert message={error} /> : null}
+            <Button type="primary" htmlType="submit" loading={uploading}>
+              {uploading ? 'Uploading…' : 'Save and process'}
+            </Button>
+          </Form>
+        </PageCard>
+      </PageContainer>
     );
   }
 
   if (loading) {
     return (
-      <section className="page-card">
-        <p>Loading memory item…</p>
-      </section>
+      <PageContainer>
+        <PageCard>
+          <Spin tip="Loading memory item…" />
+        </PageCard>
+      </PageContainer>
     );
   }
 
   if (error || !item) {
     return (
-      <section className="page-card">
-        <p className="form-error">{error ?? 'Memory item not found.'}</p>
-        <Link to={paths.library} className="button">
-          Back to library
-        </Link>
-      </section>
+      <PageContainer>
+        <PageCard>
+          <ErrorAlert message={error ?? 'Memory item not found.'} />
+          <Link to={paths.library}>
+            <Button style={{ marginTop: 16 }}>Back to library</Button>
+          </Link>
+        </PageCard>
+      </PageContainer>
     );
   }
 
@@ -173,78 +193,84 @@ export function MemoryItemDetailPage() {
   const body = item.transcript ?? item.content;
 
   return (
-    <section className="page-card">
-      <header className="page-header">
-        <div>
-          <h1>{item.title}</h1>
-          <p className="page-header__subtitle">
-            {item.contentType} · {item.source} · {item.processingStatus}
-          </p>
-        </div>
-        <div className="page-header__actions">
-          {item.processingStatus === 'failed' ? (
-            <button
-              type="button"
-              className="button"
-              disabled={retrying}
-              onClick={() => void handleRetryProcessing()}
-            >
-              {retrying ? 'Retrying…' : 'Retry processing'}
-            </button>
-          ) : null}
-          <Link to={paths.library} className="button button--ghost">
-            Back to library
-          </Link>
-        </div>
-      </header>
-
-      {message ? <p className="form-success">{message}</p> : null}
-
-      <section className="detail-section">
-        <h2>Summary</h2>
-        <p>{item.summary ?? 'AI summary will appear once processing completes.'}</p>
-      </section>
-
-      <section className="detail-section">
-        <h2>Content</h2>
-        {body ? <pre className="content-block">{body}</pre> : <p>No extracted content yet.</p>}
-      </section>
-
-      <section className="detail-section">
-        <h2>Entity links</h2>
-        {confirmedLinks.length === 0 ? <p>No confirmed entity links.</p> : null}
-        <ul className="link-list">
-          {confirmedLinks.map((link) => (
-            <li key={link.id}>
-              <Link to={entityProfilePath(link.entityType, link.entityId)}>
-                {link.entityName ?? link.entityId}
+    <PageContainer>
+      <PageCard>
+        <PageHeaderBlock
+          title={item.title}
+          subtitle={`${item.contentType} · ${item.source} · ${item.processingStatus}`}
+          actions={
+            <Space>
+              {item.processingStatus === 'failed' ? (
+                <Button loading={retrying} onClick={() => void handleRetryProcessing()}>
+                  {retrying ? 'Retrying…' : 'Retry processing'}
+                </Button>
+              ) : null}
+              <Link to={paths.library}>
+                <Button>Back to library</Button>
               </Link>
-              <button type="button" className="button button--ghost" onClick={() => void handleRemoveLink(link.entityId)}>
-                Remove
-              </button>
-            </li>
-          ))}
-        </ul>
+            </Space>
+          }
+        />
 
-        {proposedLinks.length > 0 ? (
-          <>
-            <h3>Proposed links</h3>
-            <ul className="link-list">
-              {proposedLinks.map((link) => (
-                <li key={link.id}>
-                  <span>{link.entityName ?? link.entityId}</span>
-                  <button type="button" className="button" onClick={() => void handleConfirmLink(link.entityId)}>
-                    Confirm
-                  </button>
-                  <button type="button" className="button button--ghost" onClick={() => void handleRemoveLink(link.entityId)}>
-                    Dismiss
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : null}
-      </section>
-    </section>
+        {message ? <SuccessAlert message={message} /> : null}
+
+        <Card title="Summary" size="small" style={{ marginTop: 24 }}>
+          <Paragraph>{item.summary ?? 'AI summary will appear once processing completes.'}</Paragraph>
+        </Card>
+
+        <Card title="Content" size="small" style={{ marginTop: 16 }}>
+          {body ? (
+            <Paragraph style={{ whiteSpace: 'pre-wrap', fontFamily: 'monospace', marginBottom: 0 }}>
+              {body}
+            </Paragraph>
+          ) : (
+            <SubtleText>No extracted content yet.</SubtleText>
+          )}
+        </Card>
+
+        <Card title="Entity links" size="small" style={{ marginTop: 16 }}>
+          {confirmedLinks.length === 0 ? <SubtleText>No confirmed entity links.</SubtleText> : null}
+          <List
+            dataSource={confirmedLinks}
+            renderItem={(link) => (
+              <List.Item
+                actions={[
+                  <Button key="remove" type="link" onClick={() => void handleRemoveLink(link.entityId)}>
+                    Remove
+                  </Button>,
+                ]}
+              >
+                <Link to={entityProfilePath(link.entityType, link.entityId)}>
+                  {link.entityName ?? link.entityId}
+                </Link>
+              </List.Item>
+            )}
+          />
+
+          {proposedLinks.length > 0 ? (
+            <>
+              <Title level={5}>Proposed links</Title>
+              <List
+                dataSource={proposedLinks}
+                renderItem={(link) => (
+                  <List.Item
+                    actions={[
+                      <Button key="confirm" type="link" onClick={() => void handleConfirmLink(link.entityId)}>
+                        Confirm
+                      </Button>,
+                      <Button key="dismiss" type="link" danger onClick={() => void handleRemoveLink(link.entityId)}>
+                        Dismiss
+                      </Button>,
+                    ]}
+                  >
+                    <Text>{link.entityName ?? link.entityId}</Text>
+                  </List.Item>
+                )}
+              />
+            </>
+          ) : null}
+        </Card>
+      </PageCard>
+    </PageContainer>
   );
 }

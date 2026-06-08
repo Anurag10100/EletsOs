@@ -1,11 +1,21 @@
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { Button, Empty, Form, Input, Select, Space, Spin, Table, Typography } from 'antd';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import {
+  ErrorAlert,
+  PageCard,
+  PageContainer,
+  PageHeaderBlock,
+  SubtleText,
+} from '../components/pageLayout';
 import {
   listOpportunities,
   type OpportunityStatus,
   type OpportunitySummary,
 } from '../opportunities/api';
 import { opportunityPath } from '../routes/paths';
+
+const { Text } = Typography;
 
 function formatDate(value: string): string {
   return new Date(value).toLocaleDateString();
@@ -64,8 +74,7 @@ export function OpportunityFeedPage() {
     void loadOpportunities();
   }, [loadOpportunities]);
 
-  function handleFilterSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function handleFilterSubmit() {
     setPage(1);
     void loadOpportunities();
   }
@@ -83,132 +92,147 @@ export function OpportunityFeedPage() {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
-    <section className="page-card">
-      <header className="page-header">
-        <div>
-          <h1>Opportunity Feed</h1>
-          <p className="page-header__subtitle">
-            Market opportunities identified from external signals and ecosystem context.
-          </p>
-        </div>
-      </header>
+    <PageContainer>
+      <PageCard>
+        <PageHeaderBlock
+          title="Opportunity Feed"
+          subtitle="Market opportunities identified from external signals and ecosystem context."
+        />
 
-      <form className="filter-bar" onSubmit={handleFilterSubmit}>
-        <select value={status} onChange={(event) => setStatus(event.target.value as OpportunityStatus | 'all')}>
-          <option value="active">Active</option>
-          <option value="in_progress">In progress</option>
-          <option value="dismissed">Dismissed</option>
-          <option value="all">All statuses</option>
-        </select>
-        <input
-          type="text"
-          placeholder="Vertical (BFSI, Healthcare…)"
-          value={vertical}
-          onChange={(event) => setVertical(event.target.value)}
-        />
-        <input
-          type="number"
-          min="0"
-          max="1"
-          step="0.05"
-          placeholder="Min confidence"
-          value={confidenceMin}
-          onChange={(event) => setConfidenceMin(event.target.value)}
-        />
-        <input
-          type="number"
-          min="0"
-          max="1"
-          step="0.05"
-          placeholder="Max confidence"
-          value={confidenceMax}
-          onChange={(event) => setConfidenceMax(event.target.value)}
-        />
-        <input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} />
-        <input type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} />
-        <button type="submit" className="button">
-          Apply
-        </button>
-        {hasFilters ? (
-          <button type="button" className="button button--ghost" onClick={clearFilters}>
-            Clear filters
-          </button>
+        <Form layout="vertical" onFinish={handleFilterSubmit} style={{ marginTop: 24 }}>
+          <Space wrap align="start">
+            <Form.Item label="Status" style={{ marginBottom: 0 }}>
+              <Select
+                value={status}
+                onChange={(value) => setStatus(value as OpportunityStatus | 'all')}
+                style={{ minWidth: 140 }}
+                options={[
+                  { value: 'active', label: 'Active' },
+                  { value: 'in_progress', label: 'In progress' },
+                  { value: 'dismissed', label: 'Dismissed' },
+                  { value: 'all', label: 'All statuses' },
+                ]}
+              />
+            </Form.Item>
+            <Form.Item label="Vertical" style={{ marginBottom: 0 }}>
+              <Input
+                placeholder="Vertical (BFSI, Healthcare…)"
+                value={vertical}
+                onChange={(event) => setVertical(event.target.value)}
+                style={{ width: 200 }}
+              />
+            </Form.Item>
+            <Form.Item label="Min confidence" style={{ marginBottom: 0 }}>
+              <Input
+                type="number"
+                min={0}
+                max={1}
+                step={0.05}
+                placeholder="Min confidence"
+                value={confidenceMin}
+                onChange={(event) => setConfidenceMin(event.target.value)}
+                style={{ width: 140 }}
+              />
+            </Form.Item>
+            <Form.Item label="Max confidence" style={{ marginBottom: 0 }}>
+              <Input
+                type="number"
+                min={0}
+                max={1}
+                step={0.05}
+                placeholder="Max confidence"
+                value={confidenceMax}
+                onChange={(event) => setConfidenceMax(event.target.value)}
+                style={{ width: 140 }}
+              />
+            </Form.Item>
+            <Form.Item label="From" style={{ marginBottom: 0 }}>
+              <Input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} />
+            </Form.Item>
+            <Form.Item label="To" style={{ marginBottom: 0 }}>
+              <Input type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} />
+            </Form.Item>
+            <Form.Item label=" " style={{ marginBottom: 0 }}>
+              <Space>
+                <Button htmlType="submit">Apply</Button>
+                {hasFilters ? <Button onClick={clearFilters}>Clear filters</Button> : null}
+              </Space>
+            </Form.Item>
+          </Space>
+        </Form>
+
+        {loading ? <Spin tip="Loading opportunities…" style={{ marginTop: 16 }} /> : null}
+        {error ? <ErrorAlert message={error} /> : null}
+
+        {!loading && !error && opportunities.length === 0 ? (
+          <Empty
+            description={
+              <>
+                <Typography.Title level={4}>No opportunities identified yet</Typography.Title>
+                <SubtleText>
+                  When the Opportunity Engine detects demand signals, they will appear here with
+                  confidence scores and supporting evidence.
+                </SubtleText>
+              </>
+            }
+            style={{ marginTop: 24 }}
+          />
         ) : null}
-      </form>
 
-      {loading ? <p>Loading opportunities…</p> : null}
-      {error ? <p className="form-error">{error}</p> : null}
-
-      {!loading && !error && opportunities.length === 0 ? (
-        <div className="empty-state">
-          <h2>No opportunities identified yet</h2>
-          <p>
-            When the Opportunity Engine detects demand signals, they will appear here with confidence
-            scores and supporting evidence.
-          </p>
-        </div>
-      ) : null}
-
-      {!loading && opportunities.length > 0 ? (
-        <>
-          <p className="results-meta">
-            {total} opportunit{total === 1 ? 'y' : 'ies'}
-            {hasFilters ? ' matching your filters' : ''}
-          </p>
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Title</th>
-                  <th>Vertical</th>
-                  <th>Confidence</th>
-                  <th>Signals</th>
-                  <th>Generated</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {opportunities.map((item) => (
-                  <tr key={item.id}>
-                    <td>
-                      <Link to={opportunityPath(item.id)}>
-                        {item.title}
-                        {item.resurfacedAt ? ' (resurfaced)' : ''}
-                      </Link>
-                    </td>
-                    <td>{item.vertical ?? '—'}</td>
-                    <td>{formatConfidence(item.confidence)}</td>
-                    <td>{item.signalCount}</td>
-                    <td>{formatDate(item.createdAt)}</td>
-                    <td>{item.status}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="pagination">
-            <button
-              type="button"
-              className="button button--ghost"
-              disabled={page <= 1}
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
-            >
-              Previous
-            </button>
-            <span>
-              Page {page} of {totalPages}
-            </span>
-            <button
-              type="button"
-              className="button button--ghost"
-              disabled={page >= totalPages}
-              onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-            >
-              Next
-            </button>
-          </div>
-        </>
-      ) : null}
-    </section>
+        {!loading && opportunities.length > 0 ? (
+          <>
+            <SubtleText>
+              {total} opportunit{total === 1 ? 'y' : 'ies'}
+              {hasFilters ? ' matching your filters' : ''}
+            </SubtleText>
+            <Table
+              style={{ marginTop: 16 }}
+              rowKey="id"
+              dataSource={opportunities}
+              pagination={false}
+              columns={[
+                {
+                  title: 'Title',
+                  render: (_, item) => (
+                    <Link to={opportunityPath(item.id)}>
+                      {item.title}
+                      {item.resurfacedAt ? ' (resurfaced)' : ''}
+                    </Link>
+                  ),
+                },
+                {
+                  title: 'Vertical',
+                  render: (_, item) => item.vertical ?? '—',
+                },
+                {
+                  title: 'Confidence',
+                  render: (_, item) => formatConfidence(item.confidence),
+                },
+                { title: 'Signals', dataIndex: 'signalCount' },
+                {
+                  title: 'Generated',
+                  render: (_, item) => formatDate(item.createdAt),
+                },
+                { title: 'Status', dataIndex: 'status' },
+              ]}
+            />
+            <Space style={{ marginTop: 16 }}>
+              <Button disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>
+                Previous
+              </Button>
+              <Text>
+                Page {page} of {totalPages}
+              </Text>
+              <Button
+                disabled={page >= totalPages}
+                onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+              >
+                Next
+              </Button>
+            </Space>
+          </>
+        ) : null}
+      </PageCard>
+    </PageContainer>
   );
 }

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { EntityProfilePage } from './EntityProfilePage';
+import { renderWithAntd } from '../test/renderWithRouter';
 
 vi.mock('../auth/AuthContext', () => ({
   useAuth: () => ({ user: { role: 'admin' }, isAuthenticated: true, isLoading: false }),
@@ -41,7 +42,7 @@ vi.mock('../graph/api', () => ({
 
 describe('EntityProfilePage', () => {
   it('renders an entity profile', async () => {
-    render(
+    renderWithAntd(
       <MemoryRouter initialEntries={['/directory/person/person-1']}>
         <Routes>
           <Route path="/directory/:entityType/:id" element={<EntityProfilePage />} />

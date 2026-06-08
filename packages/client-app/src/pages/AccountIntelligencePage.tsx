@@ -1,8 +1,18 @@
+import { Alert, Card, List, Spin, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import {
+  ErrorAlert,
+  PageCard,
+  PageContainer,
+  PageHeaderBlock,
+  SubtleText,
+} from '../components/pageLayout';
 import { getAccountIntelligence, type AccountIntelligenceView } from '../accounts/api';
 import { entityProfilePath } from '../graph/types';
 import { memoryItemPath, paths } from '../routes/paths';
+
+const { Text } = Typography;
 
 function formatAmount(value: string | null): string {
   if (!value) {
@@ -33,147 +43,149 @@ export function AccountIntelligencePage() {
   }, [orgId]);
 
   if (loading) {
-    return <p>Loading account intelligence…</p>;
+    return <Spin tip="Loading account intelligence…" />;
   }
 
   if (!intelligence) {
     return (
-      <section className="page-card">
-        <p className="form-error">{error ?? 'Organization not found.'}</p>
-        <Link to={paths.directory}>Back to directory</Link>
-      </section>
+      <PageContainer>
+        <PageCard>
+          <ErrorAlert message={error ?? 'Organization not found.'} />
+          <Link to={paths.directory}>Back to directory</Link>
+        </PageCard>
+      </PageContainer>
     );
   }
 
   const score = intelligence.sponsorScore;
 
   return (
-    <section className="page-card">
-      <header className="page-header">
-        <div>
-          <p className="page-header__subtitle">
-            <Link to={paths.directory}>Directory</Link> ·{' '}
-            <Link to={entityProfilePath('organization', intelligence.organizationId)}>
-              Organization profile
-            </Link>
-          </p>
-          <h1>{intelligence.name}</h1>
-          <p className="page-header__subtitle">
-            {intelligence.sector ?? 'Sector unknown'}
-            {intelligence.website ? ` · ${intelligence.website}` : ''}
-          </p>
-        </div>
-      </header>
+    <PageContainer>
+      <PageCard>
+        <PageHeaderBlock
+          title={intelligence.name}
+          subtitle={
+            <>
+              <SubtleText>
+                <Link to={paths.directory}>Directory</Link> ·{' '}
+                <Link to={entityProfilePath('organization', intelligence.organizationId)}>
+                  Organization profile
+                </Link>
+              </SubtleText>
+              <br />
+              {intelligence.sector ?? 'Sector unknown'}
+              {intelligence.website ? ` · ${intelligence.website}` : ''}
+            </>
+          }
+        />
 
-      {error ? <p className="form-error">{error}</p> : null}
+        {error ? <ErrorAlert message={error} /> : null}
 
-      <section className="knowledge-exchange">
-        <h2>Sponsor Score</h2>
-        {score ? (
-          <>
-            <p>
-              <strong>{formatLikelihood(score.likelihood)}</strong> likelihood · Budget{' '}
-              {score.budgetMin || score.budgetMax
-                ? `${formatAmount(score.budgetMin ? String(score.budgetMin) : null)} – ${formatAmount(score.budgetMax ? String(score.budgetMax) : null)}`
-                : 'not estimated'}
-            </p>
-            <p>{score.timing}</p>
-            {score.confidence === 'low' ? (
-              <p className="form-error">Low-confidence score — limited sponsor signals available.</p>
-            ) : null}
-            {score.updatedAt ? (
-              <p className="page-header__subtitle">
-                Last updated {new Date(score.updatedAt).toLocaleString()}
+        <Card title="Sponsor Score" size="small" style={{ marginTop: 24 }}>
+          {score ? (
+            <>
+              <p>
+                <Text strong>{formatLikelihood(score.likelihood)}</Text> likelihood · Budget{' '}
+                {score.budgetMin || score.budgetMax
+                  ? `${formatAmount(score.budgetMin ? String(score.budgetMin) : null)} – ${formatAmount(score.budgetMax ? String(score.budgetMax) : null)}`
+                  : 'not estimated'}
               </p>
-            ) : null}
-            <ul>
-              {score.signals.map((signal) => (
-                <li key={signal}>{signal}</li>
-              ))}
-            </ul>
-          </>
-        ) : (
-          <p className="page-header__subtitle">No sponsor score yet — nightly scoring will populate this.</p>
-        )}
-      </section>
+              <p>{score.timing}</p>
+              {score.confidence === 'low' ? (
+                <Alert type="warning" message="Low-confidence score — limited sponsor signals available." showIcon />
+              ) : null}
+              {score.updatedAt ? (
+                <SubtleText>Last updated {new Date(score.updatedAt).toLocaleString()}</SubtleText>
+              ) : null}
+              <List
+                size="small"
+                dataSource={score.signals}
+                renderItem={(signal) => <List.Item>{signal}</List.Item>}
+              />
+            </>
+          ) : (
+            <SubtleText>No sponsor score yet — nightly scoring will populate this.</SubtleText>
+          )}
+        </Card>
 
-      <section className="knowledge-exchange">
-        <h2>Open pipeline</h2>
-        {intelligence.openPipelineDeals.length === 0 ? (
-          <p className="page-header__subtitle">No open deals for this organization.</p>
-        ) : (
-          <ul className="directory-list">
-            {intelligence.openPipelineDeals.map((deal) => (
-              <li key={deal.id} className="directory-list__item">
-                <strong>{deal.name}</strong> · {deal.stage} · {formatAmount(deal.amount)} ·{' '}
-                {deal.eventTitle ?? 'No event'}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+        <Card title="Open pipeline" size="small" style={{ marginTop: 16 }}>
+          {intelligence.openPipelineDeals.length === 0 ? (
+            <SubtleText>No open deals for this organization.</SubtleText>
+          ) : (
+            <List
+              dataSource={intelligence.openPipelineDeals}
+              renderItem={(deal) => (
+                <List.Item>
+                  <Text strong>{deal.name}</Text> · {deal.stage} · {formatAmount(deal.amount)} ·{' '}
+                  {deal.eventTitle ?? 'No event'}
+                </List.Item>
+              )}
+            />
+          )}
+        </Card>
 
-      <section className="knowledge-exchange">
-        <h2>Historical deals</h2>
-        {intelligence.historicalDeals.length === 0 ? (
-          <p className="page-header__subtitle">No deal history recorded yet.</p>
-        ) : (
-          <ul className="directory-list">
-            {intelligence.historicalDeals.map((deal) => (
-              <li key={deal.id} className="directory-list__item">
-                <strong>{deal.name}</strong> · {deal.stage} · {formatAmount(deal.amount)}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+        <Card title="Historical deals" size="small" style={{ marginTop: 16 }}>
+          {intelligence.historicalDeals.length === 0 ? (
+            <SubtleText>No deal history recorded yet.</SubtleText>
+          ) : (
+            <List
+              dataSource={intelligence.historicalDeals}
+              renderItem={(deal) => (
+                <List.Item>
+                  <Text strong>{deal.name}</Text> · {deal.stage} · {formatAmount(deal.amount)}
+                </List.Item>
+              )}
+            />
+          )}
+        </Card>
 
-      <section className="knowledge-exchange">
-        <h2>Event participation</h2>
-        {intelligence.eventParticipation.length === 0 ? (
-          <p className="page-header__subtitle">No recorded event participation.</p>
-        ) : (
-          <ul className="directory-list">
-            {intelligence.eventParticipation.map((event) => (
-              <li key={`${event.eventId}-${event.role}`} className="directory-list__item">
-                <strong>{event.eventName}</strong> · {event.role}
-                {event.viaPersonName ? ` via ${event.viaPersonName}` : ''}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+        <Card title="Event participation" size="small" style={{ marginTop: 16 }}>
+          {intelligence.eventParticipation.length === 0 ? (
+            <SubtleText>No recorded event participation.</SubtleText>
+          ) : (
+            <List
+              dataSource={intelligence.eventParticipation}
+              renderItem={(event) => (
+                <List.Item>
+                  <Text strong>{event.eventName}</Text> · {event.role}
+                  {event.viaPersonName ? ` via ${event.viaPersonName}` : ''}
+                </List.Item>
+              )}
+            />
+          )}
+        </Card>
 
-      <section className="knowledge-exchange">
-        <h2>Warm introductions</h2>
-        {intelligence.warmIntroductions.length === 0 ? (
-          <p className="page-header__subtitle">No warm introduction paths found in the graph.</p>
-        ) : (
-          <ul className="directory-list">
-            {intelligence.warmIntroductions.map((intro) => (
-              <li key={`${intro.contactId}-${intro.prospectName}`} className="directory-list__item">
-                <Link to={entityProfilePath('person', intro.contactId)}>{intro.contactName}</Link> —{' '}
-                {intro.connectionSummary}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+        <Card title="Warm introductions" size="small" style={{ marginTop: 16 }}>
+          {intelligence.warmIntroductions.length === 0 ? (
+            <SubtleText>No warm introduction paths found in the graph.</SubtleText>
+          ) : (
+            <List
+              dataSource={intelligence.warmIntroductions}
+              renderItem={(intro) => (
+                <List.Item>
+                  <Link to={entityProfilePath('person', intro.contactId)}>{intro.contactName}</Link> —{' '}
+                  {intro.connectionSummary}
+                </List.Item>
+              )}
+            />
+          )}
+        </Card>
 
-      <section className="knowledge-exchange">
-        <h2>Memory items</h2>
-        {intelligence.memoryItems.length === 0 ? (
-          <p className="page-header__subtitle">No linked memory items.</p>
-        ) : (
-          <ul className="directory-list">
-            {intelligence.memoryItems.map((item) => (
-              <li key={item.memoryItemId} className="directory-list__item">
-                <Link to={memoryItemPath(item.memoryItemId)}>{item.title}</Link> · {item.contentType}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </section>
+        <Card title="Memory items" size="small" style={{ marginTop: 16 }}>
+          {intelligence.memoryItems.length === 0 ? (
+            <SubtleText>No linked memory items.</SubtleText>
+          ) : (
+            <List
+              dataSource={intelligence.memoryItems}
+              renderItem={(item) => (
+                <List.Item>
+                  <Link to={memoryItemPath(item.memoryItemId)}>{item.title}</Link> · {item.contentType}
+                </List.Item>
+              )}
+            />
+          )}
+        </Card>
+      </PageCard>
+    </PageContainer>
   );
 }

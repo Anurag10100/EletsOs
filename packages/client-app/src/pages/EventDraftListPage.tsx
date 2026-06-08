@@ -1,5 +1,13 @@
+import { Button, Empty, Spin, Table, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import {
+  ErrorAlert,
+  PageCard,
+  PageContainer,
+  PageHeaderBlock,
+  SubtleText,
+} from '../components/pageLayout';
 import { listEventDrafts, type EventDraftSummary } from '../events/api';
 import { eventBriefPath, eventDraftPath, paths } from '../routes/paths';
 
@@ -21,62 +29,62 @@ export function EventDraftListPage() {
   }, []);
 
   return (
-    <section className="page-card">
-      <header className="page-header">
-        <div>
-          <h1>Event Drafts</h1>
-          <p className="page-header__subtitle">
-            AI-generated event plans awaiting review and activation.
-          </p>
-        </div>
-        <Link to={eventBriefPath()} className="button button--primary">
-          New event brief
-        </Link>
-      </header>
+    <PageContainer>
+      <PageCard>
+        <PageHeaderBlock
+          title="Event Drafts"
+          subtitle="AI-generated event plans awaiting review and activation."
+          actions={
+            <Link to={eventBriefPath()}>
+              <Button type="primary">New event brief</Button>
+            </Link>
+          }
+        />
 
-      {loading ? <p>Loading drafts…</p> : null}
-      {error ? <p className="form-error">{error}</p> : null}
+        {loading ? <Spin tip="Loading drafts…" style={{ marginTop: 16 }} /> : null}
+        {error ? <ErrorAlert message={error} /> : null}
 
-      {!loading && drafts.length === 0 ? (
-        <div className="empty-state">
-          <h2>No event drafts yet</h2>
-          <p>Submit an Event Brief to generate your first structured plan.</p>
-          <Link to={eventBriefPath()} className="button button--primary">
-            Create event brief
-          </Link>
-        </div>
-      ) : null}
+        {!loading && drafts.length === 0 ? (
+          <Empty
+            description={
+              <>
+                <Typography.Title level={4}>No event drafts yet</Typography.Title>
+                <SubtleText>Submit an Event Brief to generate your first structured plan.</SubtleText>
+              </>
+            }
+            style={{ marginTop: 24 }}
+          >
+            <Link to={eventBriefPath()}>
+              <Button type="primary">Create event brief</Button>
+            </Link>
+          </Empty>
+        ) : null}
 
-      {!loading && drafts.length > 0 ? (
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Title</th>
-                <th>Vertical</th>
-                <th>Status</th>
-                <th>Created</th>
-              </tr>
-            </thead>
-            <tbody>
-              {drafts.map((draft) => (
-                <tr key={draft.id}>
-                  <td>
-                    <Link to={eventDraftPath(draft.id)}>{draft.title}</Link>
-                  </td>
-                  <td>{draft.vertical}</td>
-                  <td>{draft.status}</td>
-                  <td>{formatDate(draft.createdAt)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
+        {!loading && drafts.length > 0 ? (
+          <Table
+            style={{ marginTop: 16 }}
+            rowKey="id"
+            dataSource={drafts}
+            pagination={false}
+            columns={[
+              {
+                title: 'Title',
+                render: (_, draft) => <Link to={eventDraftPath(draft.id)}>{draft.title}</Link>,
+              },
+              { title: 'Vertical', dataIndex: 'vertical' },
+              { title: 'Status', dataIndex: 'status' },
+              {
+                title: 'Created',
+                render: (_, draft) => formatDate(draft.createdAt),
+              },
+            ]}
+          />
+        ) : null}
 
-      <p className="page-header__subtitle">
-        <Link to={paths.opportunities}>Back to opportunities</Link>
-      </p>
-    </section>
+        <SubtleText style={{ display: 'block', marginTop: 16 }}>
+          <Link to={paths.opportunities}>Back to opportunities</Link>
+        </SubtleText>
+      </PageCard>
+    </PageContainer>
   );
 }

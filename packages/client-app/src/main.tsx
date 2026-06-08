@@ -1,6 +1,8 @@
+import { ConfigProvider } from 'antd';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { eletsTheme } from './theme/eletsTheme';
 import './index.css';
 
 const container = document.getElementById('root');
@@ -10,6 +12,8 @@ if (!container) {
 
 createRoot(container).render(
   <StrictMode>
-    <App />
+    <ConfigProvider theme={eletsTheme}>
+      <App />
+    </ConfigProvider>
   </StrictMode>
 );

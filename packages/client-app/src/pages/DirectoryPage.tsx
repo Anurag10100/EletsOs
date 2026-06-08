@@ -1,4 +1,23 @@
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import {
+  Alert,
+  Button,
+  Card,
+  Col,
+  Empty,
+  Form,
+  Input,
+  InputNumber,
+  List,
+  Row,
+  Select,
+  Space,
+  Spin,
+  Tabs,
+  Tag,
+  Typography,
+  message,
+} from 'antd';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   createOrganization,
@@ -11,6 +30,8 @@ import {
 import type { DirectoryRecord, DirectorySearchResult, TopicNode } from '../graph/types';
 import { entityProfilePath, GraphApiError } from '../graph/types';
 import { accountIntelligencePath } from '../routes/paths';
+
+const { Title, Text, Paragraph } = Typography;
 
 type DirectoryTab = 'people' | 'organizations';
 
@@ -32,11 +53,11 @@ export function DirectoryPage() {
   const [personEmail, setPersonEmail] = useState('');
   const [orgName, setOrgName] = useState('');
   const [orgSector, setOrgSector] = useState('');
-  const [message, setMessage] = useState<string | null>(null);
+  const [messageText, setMessageText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [duplicatePrompt, setDuplicatePrompt] = useState<string | null>(null);
   const [orgSortBy, setOrgSortBy] = useState<'recent' | 'sponsorScore'>('recent');
-  const [minSponsorScore, setMinSponsorScore] = useState('');
+  const [minSponsorScore, setMinSponsorScore] = useState<number | null>(null);
 
   const pageSize = 20;
   const isFiltering = Boolean(query.trim() || topicId || sector);
@@ -50,7 +71,7 @@ export function DirectoryPage() {
           ? await listPeopleDirectory(page, pageSize)
           : await listOrganizationsDirectory(page, pageSize, {
               sortBy: orgSortBy,
-              minSponsorScore: minSponsorScore ? Number(minSponsorScore) : undefined,
+              minSponsorScore: minSponsorScore ?? undefined,
             });
       setRecords(response.items);
       setTotal(response.total);
@@ -98,10 +119,9 @@ export function DirectoryPage() {
     }
   }
 
-  async function handleCreatePerson(event: FormEvent<HTMLFormElement>, confirmDuplicate = false) {
-    event.preventDefault();
+  async function handleCreatePerson(confirmDuplicate = false) {
     setError(null);
-    setMessage(null);
+    setMessageText(null);
     setDuplicatePrompt(null);
     try {
       const person = await createPerson({
@@ -111,7 +131,7 @@ export function DirectoryPage() {
       });
       setPersonName('');
       setPersonEmail('');
-      setMessage(`Added ${person.name} to the graph.`);
+      message.success(`Added ${person.name} to the graph.`);
       navigate(entityProfilePath('person', person.id));
     } catch (err) {
       if (err instanceof GraphApiError && err.code === 'POTENTIAL_DUPLICATE') {
@@ -122,10 +142,9 @@ export function DirectoryPage() {
     }
   }
 
-  async function handleCreateOrganization(event: FormEvent<HTMLFormElement>, confirmDuplicate = false) {
-    event.preventDefault();
+  async function handleCreateOrganization(confirmDuplicate = false) {
     setError(null);
-    setMessage(null);
+    setMessageText(null);
     setDuplicatePrompt(null);
     try {
       const organization = await createOrganization({
@@ -135,7 +154,7 @@ export function DirectoryPage() {
       });
       setOrgName('');
       setOrgSector('');
-      setMessage(`Added ${organization.name} to the graph.`);
+      message.success(`Added ${organization.name} to the graph.`);
       navigate(entityProfilePath('organization', organization.id));
     } catch (err) {
       if (err instanceof GraphApiError && err.code === 'POTENTIAL_DUPLICATE') {
@@ -188,249 +207,204 @@ export function DirectoryPage() {
   const showEmpty = !loading && !searching && visibleItems.length === 0;
 
   return (
-    <section className="page directory-page">
-      <h1>Ecosystem Directory</h1>
-      <p className="page__meta">
-        {isFiltering ? `${results.length} search results` : `${total} ${tab} records`}
-      </p>
-
-      <div className="directory-tabs">
-        <button
-          type="button"
-          className={tab === 'people' ? 'directory-tabs__active' : undefined}
-          onClick={() => {
-            setTab('people');
-            setPage(1);
-            clearFilters();
-          }}
-        >
-          People
-        </button>
-        <button
-          type="button"
-          className={tab === 'organizations' ? 'directory-tabs__active' : undefined}
-          onClick={() => {
-            setTab('organizations');
-            setPage(1);
-            clearFilters();
-          }}
-        >
-          Organizations
-        </button>
+    <Space direction="vertical" size="large" style={{ width: '100%' }}>
+      <div>
+        <Title level={2} style={{ marginTop: 0 }}>
+          Ecosystem Directory
+        </Title>
+        <Text type="secondary">
+          {isFiltering ? `${results.length} search results` : `${total} ${tab} records`}
+        </Text>
       </div>
 
-      <div className="directory-filters">
-        <label className="directory-search">
-          <span>Search</span>
-          <input
-            type="search"
-            value={query}
-            placeholder="Name, email, title, organization…"
-            onChange={(event) => void runSearch(event.target.value)}
-          />
-        </label>
-        <label>
-          <span>Topic tag</span>
-          <select
-            value={topicId}
-            onChange={(event) => {
-              const value = event.target.value;
-              setTopicId(value);
-              void runSearch(query, value, sector);
+      <Tabs
+        activeKey={tab}
+        onChange={(key) => {
+          setTab(key as DirectoryTab);
+          setPage(1);
+          clearFilters();
+        }}
+        items={[
+          { key: 'people', label: 'People' },
+          { key: 'organizations', label: 'Organizations' },
+        ]}
+      />
+
+      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+        <Input.Search
+          placeholder="Name, email, title, organization…"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          onSearch={(value) => void runSearch(value)}
+          allowClear
+        />
+        <Space wrap>
+          <Select
+            placeholder="Topic tag"
+            value={topicId || undefined}
+            onChange={(value) => {
+              const next = value ?? '';
+              setTopicId(next);
+              void runSearch(query, next, sector);
             }}
-          >
-            <option value="">All topics</option>
-            {topics.map((topic) => (
-              <option key={topic.id} value={topic.id}>
-                {topic.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>Sector</span>
-          <input
+            allowClear
+            style={{ minWidth: 180 }}
+            options={[{ value: '', label: 'All topics' }, ...topics.map((t) => ({ value: t.id, label: t.name }))]}
+          />
+          <Input
+            placeholder="Sector (e.g. Events)"
             value={sector}
-            placeholder="e.g. Events"
             onChange={(event) => {
               const value = event.target.value;
               setSector(value);
               void runSearch(query, topicId, value);
             }}
+            style={{ width: 200 }}
           />
-        </label>
-        {isFiltering ? (
-          <button type="button" onClick={clearFilters}>
-            Clear filters
-          </button>
-        ) : null}
-        {tab === 'organizations' && !isFiltering ? (
-          <>
-            <label>
-              <span>Sort by</span>
-              <select
+          {isFiltering ? (
+            <Button onClick={clearFilters}>Clear filters</Button>
+          ) : null}
+          {tab === 'organizations' && !isFiltering ? (
+            <>
+              <Select
                 value={orgSortBy}
-                onChange={(event) => {
-                  setOrgSortBy(event.target.value as 'recent' | 'sponsorScore');
+                onChange={(value) => {
+                  setOrgSortBy(value);
                   setPage(1);
                 }}
-              >
-                <option value="recent">Recently updated</option>
-                <option value="sponsorScore">Sponsor score</option>
-              </select>
-            </label>
-            <label>
-              <span>Min sponsor score</span>
-              <input
-                type="number"
+                style={{ minWidth: 180 }}
+                options={[
+                  { value: 'recent', label: 'Recently updated' },
+                  { value: 'sponsorScore', label: 'Sponsor score' },
+                ]}
+              />
+              <InputNumber
                 min={0}
                 max={1}
                 step={0.1}
+                placeholder="Min sponsor score"
                 value={minSponsorScore}
-                placeholder="0.0 – 1.0"
-                onChange={(event) => {
-                  setMinSponsorScore(event.target.value);
+                onChange={(value) => {
+                  setMinSponsorScore(value);
                   setPage(1);
                 }}
               />
-            </label>
-          </>
-        ) : null}
-      </div>
+            </>
+          ) : null}
+        </Space>
+      </Space>
 
-      {loading || searching ? <p className="page__meta">Loading…</p> : null}
-      {message ? <p className="directory-message">{message}</p> : null}
-      {error ? <p className="directory-error">{error}</p> : null}
+      {loading || searching ? <Spin tip="Loading…" /> : null}
+      {messageText ? <Alert type="success" message={messageText} showIcon /> : null}
+      {error ? <Alert type="error" message={error} showIcon /> : null}
       {duplicatePrompt ? (
-        <p className="directory-error">
-          {duplicatePrompt}{' '}
-          <button
-            type="button"
-            onClick={() => {
-              if (tab === 'people') {
-                void createPerson({
-                  name: personName,
-                  email: personEmail || undefined,
-                  confirmDuplicate: true,
-                })
-                  .then((person) => {
-                    setPersonName('');
-                    setPersonEmail('');
-                    setDuplicatePrompt(null);
-                    navigate(entityProfilePath('person', person.id));
-                  })
-                  .catch(() => setError('Failed to create person.'));
-              } else {
-                void createOrganization({
-                  name: orgName,
-                  sector: orgSector || undefined,
-                  confirmDuplicate: true,
-                })
-                  .then((organization) => {
-                    setOrgName('');
-                    setOrgSector('');
-                    setDuplicatePrompt(null);
-                    navigate(entityProfilePath('organization', organization.id));
-                  })
-                  .catch(() => setError('Failed to create organization.'));
-              }
-            }}
-          >
-            Create anyway
-          </button>
-        </p>
+        <Alert
+          type="warning"
+          message={
+            <Space>
+              {duplicatePrompt}
+              <Button
+                size="small"
+                onClick={() => {
+                  if (tab === 'people') {
+                    void handleCreatePerson(true);
+                  } else {
+                    void handleCreateOrganization(true);
+                  }
+                }}
+              >
+                Create anyway
+              </Button>
+            </Space>
+          }
+          showIcon
+        />
       ) : null}
 
-      <div className="directory-grid">
-        <form
-          className="directory-card"
-          onSubmit={(event) => void handleCreatePerson(event)}
-        >
-          <h2>Add person</h2>
-          <input
-            value={personName}
-            onChange={(event) => setPersonName(event.target.value)}
-            placeholder="Full name"
-            required
-          />
-          <input
-            value={personEmail}
-            onChange={(event) => setPersonEmail(event.target.value)}
-            placeholder="Email"
-            type="email"
-          />
-          <button type="submit">Create person</button>
-        </form>
+      <Row gutter={[16, 16]}>
+        <Col xs={24} md={12}>
+          <Card title="Add person">
+            <Form layout="vertical" onFinish={() => void handleCreatePerson()}>
+              <Form.Item label="Full name" required>
+                <Input value={personName} onChange={(e) => setPersonName(e.target.value)} />
+              </Form.Item>
+              <Form.Item label="Email">
+                <Input type="email" value={personEmail} onChange={(e) => setPersonEmail(e.target.value)} />
+              </Form.Item>
+              <Button type="primary" htmlType="submit">
+                Create person
+              </Button>
+            </Form>
+          </Card>
+        </Col>
+        <Col xs={24} md={12}>
+          <Card title="Add organization">
+            <Form layout="vertical" onFinish={() => void handleCreateOrganization()}>
+              <Form.Item label="Organization name" required>
+                <Input value={orgName} onChange={(e) => setOrgName(e.target.value)} />
+              </Form.Item>
+              <Form.Item label="Sector">
+                <Input value={orgSector} onChange={(e) => setOrgSector(e.target.value)} />
+              </Form.Item>
+              <Button type="primary" htmlType="submit">
+                Create organization
+              </Button>
+            </Form>
+          </Card>
+        </Col>
+      </Row>
 
-        <form
-          className="directory-card"
-          onSubmit={(event) => void handleCreateOrganization(event)}
-        >
-          <h2>Add organization</h2>
-          <input
-            value={orgName}
-            onChange={(event) => setOrgName(event.target.value)}
-            placeholder="Organization name"
-            required
-          />
-          <input
-            value={orgSector}
-            onChange={(event) => setOrgSector(event.target.value)}
-            placeholder="Sector"
-          />
-          <button type="submit">Create organization</button>
-        </form>
-      </div>
-
-      <section className="directory-results">
-        <h2>{isFiltering ? 'Search results' : tab === 'people' ? 'People' : 'Organizations'}</h2>
+      <Card title={isFiltering ? 'Search results' : tab === 'people' ? 'People' : 'Organizations'}>
         {showEmpty ? (
-          <p className="page__meta">
-            No records yet. Add the first {tab === 'people' ? 'person' : 'organization'} or connect an
-            integration.
-          </p>
+          <Empty
+            description={
+              isFiltering
+                ? 'No matches. Try broadening your search or clearing filters.'
+                : `No records yet. Add the first ${tab === 'people' ? 'person' : 'organization'} or connect an integration.`
+            }
+          />
         ) : (
-          <ul className="directory-results__list">
-            {visibleItems.map((item) => (
-              <li key={item.id} className="directory-results__item">
-                <Link to={entityProfilePath(item.entityType, item.id)}>
-                  <strong>{item.name}</strong>
-                </Link>
-                {item.entityType === 'organization' ? (
-                  <p className="page__meta">
-                    <Link to={accountIntelligencePath(item.id)}>Account intelligence</Link>
-                  </p>
-                ) : null}
-                {item.subtitle ? <p>{item.subtitle}</p> : null}
-                {item.sponsorScoreConfidence === 'low' ? (
-                  <p className="directory-error">Low-confidence sponsor score</p>
-                ) : null}
-                <p className="page__meta">Updated {item.updatedAt}</p>
-              </li>
-            ))}
-          </ul>
+          <List
+            dataSource={visibleItems}
+            renderItem={(item) => (
+              <List.Item>
+                <List.Item.Meta
+                  title={
+                    <Link to={entityProfilePath(item.entityType, item.id)}>
+                      <strong>{item.name}</strong>
+                    </Link>
+                  }
+                  description={
+                    <Space direction="vertical" size={0}>
+                      {item.entityType === 'organization' ? (
+                        <Link to={accountIntelligencePath(item.id)}>Account intelligence</Link>
+                      ) : null}
+                      {item.subtitle ? <Text>{item.subtitle}</Text> : null}
+                      {item.sponsorScoreConfidence === 'low' ? (
+                        <Tag color="warning">Low-confidence sponsor score</Tag>
+                      ) : null}
+                      <Text type="secondary">Updated {item.updatedAt}</Text>
+                    </Space>
+                  }
+                />
+              </List.Item>
+            )}
+          />
         )}
         {!isFiltering && total > pageSize ? (
-          <div className="directory-pagination">
-            <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+          <Space style={{ marginTop: 16 }}>
+            <Button disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
               Previous
-            </button>
-            <span>
+            </Button>
+            <Text>
               Page {page} of {Math.ceil(total / pageSize)}
-            </span>
-            <button
-              type="button"
-              disabled={page >= Math.ceil(total / pageSize)}
-              onClick={() => setPage((p) => p + 1)}
-            >
+            </Text>
+            <Button disabled={page >= Math.ceil(total / pageSize)} onClick={() => setPage((p) => p + 1)}>
               Next
-            </button>
-          </div>
+            </Button>
+          </Space>
         ) : null}
-        {isFiltering && !searching && results.length === 0 ? (
-          <p className="page__meta">No matches. Try broadening your search or clearing filters.</p>
-        ) : null}
-      </section>
-    </section>
+      </Card>
+    </Space>
   );
 }

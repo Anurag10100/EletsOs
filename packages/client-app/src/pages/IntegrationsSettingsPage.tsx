@@ -1,5 +1,25 @@
+import {
+  Button,
+  Card,
+  Col,
+  Form,
+  Input,
+  Row,
+  Select,
+  Space,
+  Spin,
+  Table,
+  Typography,
+} from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
+import {
+  ErrorAlert,
+  PageCard,
+  PageContainer,
+  PageHeaderBlock,
+  SubtleText,
+} from '../components/pageLayout';
 import {
   connectWhatsapp,
   deleteZohoFormConfig,
@@ -29,11 +49,33 @@ import {
   type ZohoIntegrationStatus,
 } from '../integrations/api';
 
+const { Text, Paragraph } = Typography;
+
 function formatTimestamp(value: string | null): string {
   if (!value) {
     return 'Never';
   }
   return new Date(value).toLocaleString();
+}
+
+function IntegrationStatusLine({
+  connected,
+  sync,
+}: {
+  connected: boolean;
+  sync: { lastSyncedAt: string | null; healthy: boolean } | null;
+}) {
+  return (
+    <Paragraph>
+      Status: {connected ? 'Connected' : 'Not connected'}
+      {sync ? (
+        <>
+          {' '}
+          · Last synced {formatTimestamp(sync.lastSyncedAt)} · {sync.healthy ? 'Healthy' : 'Needs attention'}
+        </>
+      ) : null}
+    </Paragraph>
+  );
 }
 
 export function IntegrationsSettingsPage() {
@@ -72,13 +114,13 @@ export function IntegrationsSettingsPage() {
     try {
       const [rows, hubspotStatus, gmailStatus, zohoStatus, whatsappStatus, linkedinStatus] =
         await Promise.all([
-        listIntegrationSyncStatus(),
-        getHubspotIntegrationStatus(),
-        getGmailIntegrationStatus(),
-        getZohoIntegrationStatus(),
-        getWhatsappIntegrationStatus(),
-        getLinkedInIntegrationStatus(),
-      ]);
+          listIntegrationSyncStatus(),
+          getHubspotIntegrationStatus(),
+          getGmailIntegrationStatus(),
+          getZohoIntegrationStatus(),
+          getWhatsappIntegrationStatus(),
+          getLinkedInIntegrationStatus(),
+        ]);
       setIntegrations(rows);
       setHubspot(hubspotStatus);
       setGmail(gmailStatus);
@@ -268,393 +310,300 @@ export function IntegrationsSettingsPage() {
 
   if (user?.role !== 'admin') {
     return (
-      <section className="page-card">
-        <h1>Integrations</h1>
-        <p>Admin access is required to view integration sync status.</p>
-      </section>
+      <PageContainer>
+        <PageCard>
+          <PageHeaderBlock title="Integrations" />
+          <p>Admin access is required to view integration sync status.</p>
+        </PageCard>
+      </PageContainer>
     );
   }
 
   return (
-    <section className="page-card">
-      <header className="page-header">
-        <div>
-          <h1>Integrations</h1>
-          <p className="page-header__subtitle">
-            Connect HubSpot, Gmail, Zoho Forms, WhatsApp Business, and LinkedIn, and monitor sync
-            health for connected data sources.
-          </p>
-        </div>
-      </header>
+    <PageContainer>
+      <PageCard>
+        <PageHeaderBlock
+          title="Integrations"
+          subtitle="Connect HubSpot, Gmail, Zoho Forms, WhatsApp Business, and LinkedIn, and monitor sync health for connected data sources."
+        />
 
-      <section className="knowledge-exchange">
-        <h2>HubSpot</h2>
-        {hubspot ? (
-          <div>
-            <p>
-              Status: {hubspot.connection.connected ? 'Connected' : 'Not connected'}
-              {hubspot.sync ? (
-                <>
-                  {' '}
-                  · Last synced {formatTimestamp(hubspot.sync.lastSyncedAt)} ·{' '}
-                  {hubspot.sync.healthy ? 'Healthy' : 'Needs attention'}
-                </>
-              ) : null}
-            </p>
-            {hubspot.connection.connected ? (
-              <button
-                type="button"
-                disabled={disconnectingHubspot}
-                onClick={() => void handleDisconnectHubspot()}
-              >
-                {disconnectingHubspot ? 'Disconnecting…' : 'Disconnect HubSpot'}
-              </button>
-            ) : (
-              <button type="button" onClick={() => void handleConnectHubspot()}>
-                Connect HubSpot
-              </button>
-            )}
-          </div>
-        ) : null}
-      </section>
-
-      <section className="knowledge-exchange">
-        <h2>Gmail</h2>
-        {gmail ? (
-          <div>
-            <p>
-              Status: {gmail.connection.connected ? 'Connected' : 'Not connected'}
-              {gmail.sync ? (
-                <>
-                  {' '}
-                  · Last synced {formatTimestamp(gmail.sync.lastSyncedAt)} ·{' '}
-                  {gmail.sync.healthy ? 'Healthy' : 'Needs attention'}
-                </>
-              ) : null}
-            </p>
-            {gmail.sync?.lastError ? (
-              <p className="form-error">{gmail.sync.lastError}</p>
+        <Space direction="vertical" size="middle" style={{ width: '100%', marginTop: 24 }}>
+          <Card title="HubSpot" size="small">
+            {hubspot ? (
+              <>
+                <IntegrationStatusLine connected={hubspot.connection.connected} sync={hubspot.sync} />
+                {hubspot.connection.connected ? (
+                  <Button loading={disconnectingHubspot} onClick={() => void handleDisconnectHubspot()}>
+                    {disconnectingHubspot ? 'Disconnecting…' : 'Disconnect HubSpot'}
+                  </Button>
+                ) : (
+                  <Button onClick={() => void handleConnectHubspot()}>Connect HubSpot</Button>
+                )}
+              </>
             ) : null}
-            {gmail.connection.connected ? (
-              <button
-                type="button"
-                disabled={disconnectingGmail}
-                onClick={() => void handleDisconnectGmail()}
-              >
-                {disconnectingGmail ? 'Disconnecting…' : 'Disconnect Gmail'}
-              </button>
-            ) : (
-              <button type="button" onClick={() => void handleConnectGmail()}>
-                Connect Gmail
-              </button>
-            )}
-          </div>
-        ) : null}
-      </section>
+          </Card>
 
-      <section className="knowledge-exchange">
-        <h2>Zoho Forms</h2>
-        {zoho ? (
-          <div>
-            <p>
-              Status: {zoho.connection.connected ? 'Connected' : 'Not connected'}
-              {zoho.sync ? (
-                <>
-                  {' '}
-                  · Last synced {formatTimestamp(zoho.sync.lastSyncedAt)} ·{' '}
-                  {zoho.sync.healthy ? 'Healthy' : 'Needs attention'}
-                </>
-              ) : null}
-            </p>
-            {zoho.sync?.lastError ? <p className="form-error">{zoho.sync.lastError}</p> : null}
-            {zoho.connection.connected ? (
-              <button
-                type="button"
-                disabled={disconnectingZoho}
-                onClick={() => void handleDisconnectZoho()}
-              >
-                {disconnectingZoho ? 'Disconnecting…' : 'Disconnect Zoho Forms'}
-              </button>
-            ) : (
-              <button type="button" onClick={() => void handleConnectZoho()}>
-                Connect Zoho Forms
-              </button>
-            )}
+          <Card title="Gmail" size="small">
+            {gmail ? (
+              <>
+                <IntegrationStatusLine connected={gmail.connection.connected} sync={gmail.sync} />
+                {gmail.sync?.lastError ? <ErrorAlert message={gmail.sync.lastError} /> : null}
+                {gmail.connection.connected ? (
+                  <Button loading={disconnectingGmail} onClick={() => void handleDisconnectGmail()}>
+                    {disconnectingGmail ? 'Disconnecting…' : 'Disconnect Gmail'}
+                  </Button>
+                ) : (
+                  <Button onClick={() => void handleConnectGmail()}>Connect Gmail</Button>
+                )}
+              </>
+            ) : null}
+          </Card>
 
-            {zoho.connection.connected ? (
-              <div style={{ marginTop: '1rem' }}>
-                <h3>Form sync configuration</h3>
-                <label>
-                  Form to sync
-                  <select
-                    value={selectedFormId}
-                    onChange={(event) => setSelectedFormId(event.target.value)}
-                  >
-                    <option value="">Select a form…</option>
-                    {availableZohoForms.map((form) => (
-                      <option key={form.formId} value={form.formId}>
-                        {form.formName}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <div className="form-grid" style={{ marginTop: '0.75rem' }}>
-                  <label>
-                    Contact name field
-                    <input
-                      value={fieldMapping.contactName ?? ''}
-                      onChange={(event) =>
-                        setFieldMapping((current) => ({
-                          ...current,
-                          contactName: event.target.value,
-                        }))
-                      }
-                    />
-                  </label>
-                  <label>
-                    Email field
-                    <input
-                      value={fieldMapping.email ?? ''}
-                      onChange={(event) =>
-                        setFieldMapping((current) => ({ ...current, email: event.target.value }))
-                      }
-                    />
-                  </label>
-                  <label>
-                    Organization field
-                    <input
-                      value={fieldMapping.organizationName ?? ''}
-                      onChange={(event) =>
-                        setFieldMapping((current) => ({
-                          ...current,
-                          organizationName: event.target.value,
-                        }))
-                      }
-                    />
-                  </label>
-                  <label>
-                    Event association field
-                    <input
-                      value={fieldMapping.eventAssociation ?? ''}
-                      onChange={(event) =>
-                        setFieldMapping((current) => ({
-                          ...current,
-                          eventAssociation: event.target.value,
-                        }))
-                      }
-                    />
-                  </label>
-                </div>
-                <button
-                  type="button"
-                  disabled={savingZohoForm || !selectedFormId}
-                  onClick={() => void handleSaveZohoForm()}
-                  style={{ marginTop: '0.75rem' }}
-                >
-                  {savingZohoForm ? 'Saving…' : 'Save form sync'}
-                </button>
+          <Card title="Zoho Forms" size="small">
+            {zoho ? (
+              <>
+                <IntegrationStatusLine connected={zoho.connection.connected} sync={zoho.sync} />
+                {zoho.sync?.lastError ? <ErrorAlert message={zoho.sync.lastError} /> : null}
+                {zoho.connection.connected ? (
+                  <Button loading={disconnectingZoho} onClick={() => void handleDisconnectZoho()}>
+                    {disconnectingZoho ? 'Disconnecting…' : 'Disconnect Zoho Forms'}
+                  </Button>
+                ) : (
+                  <Button onClick={() => void handleConnectZoho()}>Connect Zoho Forms</Button>
+                )}
 
-                {zoho.forms.length > 0 ? (
-                  <div className="table-wrap" style={{ marginTop: '1rem' }}>
-                    <table className="data-table">
-                      <thead>
-                        <tr>
-                          <th>Form</th>
-                          <th>Poll interval</th>
-                          <th>Last synced</th>
-                          <th />
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {zoho.forms.map((form) => (
-                          <tr key={form.formId}>
-                            <td>{form.formName}</td>
-                            <td>{Math.round(form.pollIntervalSeconds / 60)} min</td>
-                            <td>{formatTimestamp(form.lastSyncedAt)}</td>
-                            <td>
-                              <button
-                                type="button"
-                                onClick={() => void handleRemoveZohoForm(form.formId)}
-                              >
-                                Remove
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                {zoho.connection.connected ? (
+                  <div style={{ marginTop: 16 }}>
+                    <Typography.Title level={5}>Form sync configuration</Typography.Title>
+                    <Form layout="vertical">
+                      <Form.Item label="Form to sync">
+                        <Select
+                          value={selectedFormId || undefined}
+                          placeholder="Select a form…"
+                          onChange={(value) => setSelectedFormId(value ?? '')}
+                          allowClear
+                          options={availableZohoForms.map((form) => ({
+                            value: form.formId,
+                            label: form.formName,
+                          }))}
+                        />
+                      </Form.Item>
+                      <Row gutter={16}>
+                        <Col xs={24} sm={12}>
+                          <Form.Item label="Contact name field">
+                            <Input
+                              value={fieldMapping.contactName ?? ''}
+                              onChange={(event) =>
+                                setFieldMapping((current) => ({
+                                  ...current,
+                                  contactName: event.target.value,
+                                }))
+                              }
+                            />
+                          </Form.Item>
+                        </Col>
+                        <Col xs={24} sm={12}>
+                          <Form.Item label="Email field">
+                            <Input
+                              value={fieldMapping.email ?? ''}
+                              onChange={(event) =>
+                                setFieldMapping((current) => ({ ...current, email: event.target.value }))
+                              }
+                            />
+                          </Form.Item>
+                        </Col>
+                        <Col xs={24} sm={12}>
+                          <Form.Item label="Organization field">
+                            <Input
+                              value={fieldMapping.organizationName ?? ''}
+                              onChange={(event) =>
+                                setFieldMapping((current) => ({
+                                  ...current,
+                                  organizationName: event.target.value,
+                                }))
+                              }
+                            />
+                          </Form.Item>
+                        </Col>
+                        <Col xs={24} sm={12}>
+                          <Form.Item label="Event association field">
+                            <Input
+                              value={fieldMapping.eventAssociation ?? ''}
+                              onChange={(event) =>
+                                setFieldMapping((current) => ({
+                                  ...current,
+                                  eventAssociation: event.target.value,
+                                }))
+                              }
+                            />
+                          </Form.Item>
+                        </Col>
+                      </Row>
+                      <Button
+                        disabled={savingZohoForm || !selectedFormId}
+                        onClick={() => void handleSaveZohoForm()}
+                      >
+                        {savingZohoForm ? 'Saving…' : 'Save form sync'}
+                      </Button>
+
+                      {zoho.forms.length > 0 ? (
+                        <Table
+                          style={{ marginTop: 16 }}
+                          rowKey="formId"
+                          dataSource={zoho.forms}
+                          pagination={false}
+                          columns={[
+                            { title: 'Form', dataIndex: 'formName' },
+                            {
+                              title: 'Poll interval',
+                              render: (_, form) => `${Math.round(form.pollIntervalSeconds / 60)} min`,
+                            },
+                            {
+                              title: 'Last synced',
+                              render: (_, form) => formatTimestamp(form.lastSyncedAt),
+                            },
+                            {
+                              title: '',
+                              render: (_, form) => (
+                                <Button type="link" onClick={() => void handleRemoveZohoForm(form.formId)}>
+                                  Remove
+                                </Button>
+                              ),
+                            },
+                          ]}
+                        />
+                      ) : null}
+                    </Form>
                   </div>
                 ) : null}
-              </div>
+              </>
             ) : null}
-          </div>
-        ) : null}
-      </section>
+          </Card>
 
-      <section className="knowledge-exchange">
-        <h2>WhatsApp Business</h2>
-        {whatsapp ? (
-          <div>
-            <p>
-              Status: {whatsapp.connection.connected ? 'Connected' : 'Not connected'}
-              {whatsapp.sync ? (
-                <>
-                  {' '}
-                  · Last synced {formatTimestamp(whatsapp.sync.lastSyncedAt)} ·{' '}
-                  {whatsapp.sync.healthy ? 'Healthy' : 'Needs attention'}
-                </>
-              ) : null}
-            </p>
-            {whatsapp.sync?.lastError ? (
-              <p className="form-error">{whatsapp.sync.lastError}</p>
+          <Card title="WhatsApp Business" size="small">
+            {whatsapp ? (
+              <>
+                <IntegrationStatusLine connected={whatsapp.connection.connected} sync={whatsapp.sync} />
+                {whatsapp.sync?.lastError ? <ErrorAlert message={whatsapp.sync.lastError} /> : null}
+
+                <Card title="API access limitations" size="small" style={{ marginTop: 16 }}>
+                  <ul>
+                    {whatsapp.webhook.limitations.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </Card>
+
+                <div style={{ marginTop: 16 }}>
+                  <Paragraph>
+                    Webhook URL: <Text code>{whatsapp.webhook.webhookUrl}</Text>
+                  </Paragraph>
+                  <Paragraph>
+                    Verify token configured:{' '}
+                    {whatsapp.webhook.verifyTokenConfigured
+                      ? 'Yes'
+                      : 'No — set WHATSAPP_WEBHOOK_VERIFY_TOKEN'}
+                  </Paragraph>
+                </div>
+
+                {whatsapp.connection.connected ? (
+                  <div style={{ marginTop: 16 }}>
+                    <Paragraph>
+                      Phone number ID: {whatsapp.connection.phoneNumberId}
+                      {whatsapp.connection.displayPhoneNumber
+                        ? ` · ${whatsapp.connection.displayPhoneNumber}`
+                        : null}
+                    </Paragraph>
+                    <Button loading={disconnectingWhatsapp} onClick={() => void handleDisconnectWhatsapp()}>
+                      {disconnectingWhatsapp ? 'Disconnecting…' : 'Disconnect WhatsApp'}
+                    </Button>
+                  </div>
+                ) : (
+                  <Form layout="vertical" style={{ marginTop: 16, maxWidth: 480 }}>
+                    <Form.Item label="Permanent access token">
+                      <Input.Password
+                        value={whatsappAccessToken}
+                        onChange={(event) => setWhatsappAccessToken(event.target.value)}
+                      />
+                    </Form.Item>
+                    <Form.Item label="Phone number ID">
+                      <Input
+                        value={whatsappPhoneNumberId}
+                        onChange={(event) => setWhatsappPhoneNumberId(event.target.value)}
+                      />
+                    </Form.Item>
+                    <Form.Item label="Business account ID (optional)">
+                      <Input
+                        value={whatsappBusinessAccountId}
+                        onChange={(event) => setWhatsappBusinessAccountId(event.target.value)}
+                      />
+                    </Form.Item>
+                    <Button loading={connectingWhatsapp} onClick={() => void handleConnectWhatsapp()}>
+                      {connectingWhatsapp ? 'Connecting…' : 'Connect WhatsApp Business'}
+                    </Button>
+                  </Form>
+                )}
+              </>
             ) : null}
+          </Card>
 
-            <div className="page-card" style={{ marginTop: '0.75rem' }}>
-              <h3>API access limitations</h3>
-              <ul>
-                {whatsapp.webhook.limitations.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            </div>
-
-            <div style={{ marginTop: '0.75rem' }}>
-              <p>
-                Webhook URL: <code>{whatsapp.webhook.webhookUrl}</code>
-              </p>
-              <p>
-                Verify token configured:{' '}
-                {whatsapp.webhook.verifyTokenConfigured ? 'Yes' : 'No — set WHATSAPP_WEBHOOK_VERIFY_TOKEN'}
-              </p>
-            </div>
-
-            {whatsapp.connection.connected ? (
-              <div style={{ marginTop: '0.75rem' }}>
-                <p>
-                  Phone number ID: {whatsapp.connection.phoneNumberId}
-                  {whatsapp.connection.displayPhoneNumber
-                    ? ` · ${whatsapp.connection.displayPhoneNumber}`
-                    : null}
-                </p>
-                <button
-                  type="button"
-                  disabled={disconnectingWhatsapp}
-                  onClick={() => void handleDisconnectWhatsapp()}
-                >
-                  {disconnectingWhatsapp ? 'Disconnecting…' : 'Disconnect WhatsApp'}
-                </button>
-              </div>
-            ) : (
-              <div className="form-grid" style={{ marginTop: '0.75rem' }}>
-                <label>
-                  Permanent access token
-                  <input
-                    type="password"
-                    value={whatsappAccessToken}
-                    onChange={(event) => setWhatsappAccessToken(event.target.value)}
-                  />
-                </label>
-                <label>
-                  Phone number ID
-                  <input
-                    value={whatsappPhoneNumberId}
-                    onChange={(event) => setWhatsappPhoneNumberId(event.target.value)}
-                  />
-                </label>
-                <label>
-                  Business account ID (optional)
-                  <input
-                    value={whatsappBusinessAccountId}
-                    onChange={(event) => setWhatsappBusinessAccountId(event.target.value)}
-                  />
-                </label>
-                <button
-                  type="button"
-                  disabled={connectingWhatsapp}
-                  onClick={() => void handleConnectWhatsapp()}
-                >
-                  {connectingWhatsapp ? 'Connecting…' : 'Connect WhatsApp Business'}
-                </button>
-              </div>
-            )}
-          </div>
-        ) : null}
-      </section>
-
-      <section className="knowledge-exchange">
-        <h2>LinkedIn</h2>
-        {linkedin ? (
-          <div>
-            <p>
-              Status: {linkedin.connection.connected ? 'Connected' : 'Not connected'}
-              {linkedin.sync ? (
-                <>
-                  {' '}
-                  · Last synced {formatTimestamp(linkedin.sync.lastSyncedAt)} ·{' '}
-                  {linkedin.sync.healthy ? 'Healthy' : 'Needs attention'}
-                </>
-              ) : null}
-            </p>
-            <p>
-              Rate limit health:{' '}
-              {linkedin.rateLimit.healthy ? 'Within quota' : 'Throttled recently'} (
-              {linkedin.rateLimit.recentThrottleCount} throttle events in the last hour)
-            </p>
-            {linkedin.sync?.lastError ? (
-              <p className="form-error">{linkedin.sync.lastError}</p>
+          <Card title="LinkedIn" size="small">
+            {linkedin ? (
+              <>
+                <IntegrationStatusLine connected={linkedin.connection.connected} sync={linkedin.sync} />
+                <Paragraph>
+                  Rate limit health:{' '}
+                  {linkedin.rateLimit.healthy ? 'Within quota' : 'Throttled recently'} (
+                  {linkedin.rateLimit.recentThrottleCount} throttle events in the last hour)
+                </Paragraph>
+                {linkedin.sync?.lastError ? <ErrorAlert message={linkedin.sync.lastError} /> : null}
+                {linkedin.connection.connected ? (
+                  <Button loading={disconnectingLinkedIn} onClick={() => void handleDisconnectLinkedIn()}>
+                    {disconnectingLinkedIn ? 'Disconnecting…' : 'Disconnect LinkedIn'}
+                  </Button>
+                ) : (
+                  <Button onClick={() => void handleConnectLinkedIn()}>Connect LinkedIn</Button>
+                )}
+                <SubtleText style={{ display: 'block', marginTop: 12 }}>
+                  Read-only integration — profiles and organization activity signals feed the Ecosystem
+                  Graph and Opportunity Engine. No writes are made to LinkedIn.
+                </SubtleText>
+              </>
             ) : null}
-            {linkedin.connection.connected ? (
-              <button
-                type="button"
-                disabled={disconnectingLinkedIn}
-                onClick={() => void handleDisconnectLinkedIn()}
-              >
-                {disconnectingLinkedIn ? 'Disconnecting…' : 'Disconnect LinkedIn'}
-              </button>
-            ) : (
-              <button type="button" onClick={() => void handleConnectLinkedIn()}>
-                Connect LinkedIn
-              </button>
-            )}
-            <p className="page-header__subtitle" style={{ marginTop: '0.75rem' }}>
-              Read-only integration — profiles and organization activity signals feed the Ecosystem
-              Graph and Opportunity Engine. No writes are made to LinkedIn.
-            </p>
-          </div>
+          </Card>
+        </Space>
+
+        {loading ? <Spin tip="Loading sync status…" style={{ marginTop: 16 }} /> : null}
+        {error ? <ErrorAlert message={error} /> : null}
+
+        {!loading && !error && integrations.length === 0 ? (
+          <SubtleText>No integration sync activity recorded yet.</SubtleText>
         ) : null}
-      </section>
 
-      {loading ? <p>Loading sync status…</p> : null}
-      {error ? <p className="form-error">{error}</p> : null}
-
-      {!loading && !error && integrations.length === 0 ? (
-        <p>No integration sync activity recorded yet.</p>
-      ) : null}
-
-      {!loading && integrations.length > 0 ? (
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Integration</th>
-                <th>Last synced</th>
-                <th>Status</th>
-                <th>Last error</th>
-              </tr>
-            </thead>
-            <tbody>
-              {integrations.map((integration) => (
-                <tr key={integration.integration}>
-                  <td>{integration.integration}</td>
-                  <td>{formatTimestamp(integration.lastSyncedAt)}</td>
-                  <td>{integration.healthy ? 'Healthy' : 'Needs attention'}</td>
-                  <td>{integration.lastError ?? '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
-    </section>
+        {!loading && integrations.length > 0 ? (
+          <Table
+            style={{ marginTop: 16 }}
+            rowKey="integration"
+            dataSource={integrations}
+            pagination={false}
+            columns={[
+              { title: 'Integration', dataIndex: 'integration' },
+              {
+                title: 'Last synced',
+                render: (_, integration) => formatTimestamp(integration.lastSyncedAt),
+              },
+              {
+                title: 'Status',
+                render: (_, integration) => (integration.healthy ? 'Healthy' : 'Needs attention'),
+              },
+              {
+                title: 'Last error',
+                render: (_, integration) => integration.lastError ?? '—',
+              },
+            ]}
+          />
+        ) : null}
+      </PageCard>
+    </PageContainer>
   );
 }

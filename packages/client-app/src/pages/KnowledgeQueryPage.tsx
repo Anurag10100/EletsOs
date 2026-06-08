@@ -1,8 +1,12 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { Alert, Button, Card, Empty, Input, List, Space, Spin, Typography } from 'antd';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { submitKnowledgeQuery, type KnowledgeQueryCitation } from '../memory/api';
 import { useNotifications } from '../notifications/NotificationContext';
 import { memoryItemPath, paths } from '../routes/paths';
+
+const { Title, Paragraph, Text } = Typography;
+const { TextArea } = Input;
 
 const SESSION_STORAGE_KEY = 'eletsos.knowledge.sessionId';
 
@@ -86,8 +90,7 @@ export function KnowledgeQueryPage() {
     setQuery('');
   }, [pendingNotification, pendingQuery, query]);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function handleSubmit() {
     const trimmed = query.trim();
     if (!trimmed || loading) {
       return;
@@ -144,93 +147,104 @@ export function KnowledgeQueryPage() {
   }
 
   return (
-    <section className="page-card">
-      <header className="page-header">
-        <div>
-          <h1>Ask Organizational Memory</h1>
-          <p className="page-header__subtitle">
-            Ask plain-language questions and get synthesized answers with citations from the library.
-          </p>
+    <Card>
+      <Space direction="vertical" size="large" style={{ width: '100%' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
+          <div>
+            <Title level={2} style={{ marginTop: 0 }}>
+              Ask Organizational Memory
+            </Title>
+            <Paragraph type="secondary" style={{ marginBottom: 0 }}>
+              Ask plain-language questions and get synthesized answers with citations from the library.
+            </Paragraph>
+          </div>
+          <Space>
+            <Link to={paths.library}>
+              <Button>Browse library</Button>
+            </Link>
+            {exchanges.length > 0 ? (
+              <Button onClick={startNewSession}>New session</Button>
+            ) : null}
+          </Space>
         </div>
-        <div className="page-header__actions">
-          <Link to={paths.library} className="button">
-            Browse library
-          </Link>
-          {exchanges.length > 0 ? (
-            <button type="button" className="button button--ghost" onClick={startNewSession}>
-              New session
-            </button>
-          ) : null}
-        </div>
-      </header>
 
-      {exchanges.length > 0 ? (
-        <div className="knowledge-thread">
-          {exchanges.map((exchange, index) => (
-            <article key={`${exchange.query}-${index}`} className="knowledge-exchange">
-              <p className="knowledge-exchange__query">
-                <strong>You:</strong> {exchange.query}
-              </p>
-              <div className="knowledge-exchange__answer">
-                <strong>Answer:</strong>
-                <p>{exchange.answer}</p>
-                {exchange.empty ? <p className="knowledge-exchange__note">No matching records were found.</p> : null}
+        {exchanges.length > 0 ? (
+          <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+            {exchanges.map((exchange, index) => (
+              <Card key={`${exchange.query}-${index}`} size="small">
+                <Paragraph>
+                  <Text strong>You:</Text> {exchange.query}
+                </Paragraph>
+                <Paragraph>
+                  <Text strong>Answer:</Text>
+                </Paragraph>
+                <Paragraph style={{ whiteSpace: 'pre-wrap' }}>{exchange.answer}</Paragraph>
+                {exchange.empty ? (
+                  <Text type="secondary">No matching records were found.</Text>
+                ) : null}
                 {exchange.ambiguous ? (
-                  <p className="knowledge-exchange__note">
-                    Results may be broad — try refining your question.
-                  </p>
+                  <Text type="secondary">Results may be broad — try refining your question.</Text>
                 ) : null}
                 {exchange.citations.length > 0 ? (
-                  <ul className="knowledge-citations">
-                    {exchange.citations.map((citation) => (
-                      <li key={`${citation.memoryItemId}-${citation.score}`}>
-                        <Link to={memoryItemPath(citation.memoryItemId)}>
-                          {citation.title}
-                        </Link>
-                        <span className="knowledge-citations__score">
+                  <List
+                    size="small"
+                    dataSource={exchange.citations}
+                    renderItem={(citation) => (
+                      <List.Item>
+                        <Link to={memoryItemPath(citation.memoryItemId)}>{citation.title}</Link>
+                        <Text type="secondary" style={{ marginLeft: 8 }}>
                           {(citation.score * 100).toFixed(0)}% match
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+                        </Text>
+                      </List.Item>
+                    )}
+                  />
                 ) : null}
-              </div>
-            </article>
-          ))}
-        </div>
-      ) : (
-        <div className="empty-state">
-          <h2>Ask anything about Elets history and relationships</h2>
-          <p>
-            Questions are answered from processed library items. Follow-up questions stay in the same
-            session for continuity.
-          </p>
-        </div>
-      )}
+              </Card>
+            ))}
+          </Space>
+        ) : (
+          <Empty
+            description={
+              <>
+                <Title level={4}>Ask anything about Elets history and relationships</Title>
+                <Paragraph type="secondary">
+                  Questions are answered from processed library items. Follow-up questions stay in the same
+                  session for continuity.
+                </Paragraph>
+              </>
+            }
+          />
+        )}
 
-      <form className="knowledge-query-form" onSubmit={(event) => void handleSubmit(event)}>
-        <label htmlFor="knowledge-query-input">Your question</label>
-        <textarea
-          id="knowledge-query-input"
-          rows={3}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="What was discussed at the last BFSI summit?"
-          disabled={loading}
-        />
-        <div className="knowledge-query-form__actions">
-          <button type="submit" className="button button--primary" disabled={loading || !query.trim()}>
-            {loading ? 'Searching memory…' : 'Ask'}
-          </button>
-          {pendingJobId ? (
-            <p className="knowledge-query-form__pending">
-              Processing in the background — the answer will appear here when ready.
-            </p>
-          ) : null}
-        </div>
-      </form>
+        <Space direction="vertical" style={{ width: '100%' }}>
+          <label htmlFor="knowledge-query-input">
+            <Text strong>Your question</Text>
+          </label>
+          <TextArea
+            id="knowledge-query-input"
+            rows={3}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="What was discussed at the last BFSI summit?"
+            disabled={loading}
+          />
+          <Space align="center">
+            <Button type="primary" onClick={() => void handleSubmit()} disabled={loading || !query.trim()} loading={loading}>
+              {loading ? 'Searching memory…' : 'Ask'}
+            </Button>
+            {pendingJobId ? (
+              <Spin size="small" />
+            ) : null}
+            {pendingJobId ? (
+              <Text type="secondary">
+                Processing in the background — the answer will appear here when ready.
+              </Text>
+            ) : null}
+          </Space>
+        </Space>
 
-      {error ? <p className="form-error">{error}</p> : null}
-    </section>
+        {error ? <Alert type="error" message={error} showIcon /> : null}
+      </Space>
+    </Card>
   );
 }

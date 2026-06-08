@@ -1,5 +1,13 @@
+import { Button, Card, List, Space, Spin, Tag, Typography } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
+import {
+  ErrorAlert,
+  PageCard,
+  PageContainer,
+  PageHeaderBlock,
+  SubtleText,
+} from '../components/pageLayout';
 import {
   getMemberAssignedTasks,
   getResourceAllocation,
@@ -10,11 +18,31 @@ import {
 import { usePortfolioLiveRefresh } from '../portfolio/usePortfolioLiveRefresh';
 import { eventWorkspacePath, paths } from '../routes/paths';
 
+const { Text, Title } = Typography;
+
 function formatDate(value: string | null): string {
   if (!value) {
     return '—';
   }
   return new Date(`${value}T00:00:00`).toLocaleDateString();
+}
+
+function PortfolioNav() {
+  return (
+    <nav aria-label="Portfolio views">
+      <Space wrap>
+        <NavLink to={paths.portfolio}>
+          {({ isActive }) => <Button type={isActive ? 'primary' : 'default'}>Dashboard</Button>}
+        </NavLink>
+        <NavLink to={paths.portfolioResources}>
+          {({ isActive }) => <Button type={isActive ? 'primary' : 'default'}>Resource allocation</Button>}
+        </NavLink>
+        <NavLink to={paths.briefings}>
+          {({ isActive }) => <Button type={isActive ? 'primary' : 'default'}>Briefings</Button>}
+        </NavLink>
+      </Space>
+    </nav>
+  );
 }
 
 /** Resource allocation — team load across active events. */
@@ -61,98 +89,91 @@ export function ResourceAllocationPage() {
   }
 
   if (loading) {
-    return <p>Loading resource allocation…</p>;
+    return <Spin tip="Loading resource allocation…" />;
   }
 
   if (!resources) {
     return (
-      <section className="page-card">
-        <p className="form-error">{error ?? 'Resource allocation unavailable.'}</p>
-      </section>
+      <PageContainer>
+        <PageCard>
+          <ErrorAlert message={error ?? 'Resource allocation unavailable.'} />
+        </PageCard>
+      </PageContainer>
     );
   }
 
   return (
-    <section>
-      <header className="page-header">
-        <h1>Resource allocation</h1>
-        <p className="page-header__subtitle">
-          Last refreshed {new Date(resources.refreshedAt).toLocaleString()} · Over-commitment
-          threshold: {resources.overCommitmentThreshold} open tasks
-        </p>
-        <nav className="app-nav" aria-label="Portfolio views">
-          <NavLink to={paths.portfolio} className="app-nav__link">
-            Dashboard
-          </NavLink>
-          <NavLink to={paths.portfolioResources} className="app-nav__link" end>
-            Resource allocation
-          </NavLink>
-          <NavLink to={paths.briefings} className="app-nav__link">
-            Briefings
-          </NavLink>
-        </nav>
-      </header>
+    <PageContainer>
+      <PageHeaderBlock
+        title="Resource allocation"
+        subtitle={`Last refreshed ${new Date(resources.refreshedAt).toLocaleString()} · Over-commitment threshold: ${resources.overCommitmentThreshold} open tasks`}
+      />
+      <PortfolioNav />
 
-      {error ? <p className="form-error">{error}</p> : null}
+      {error ? <ErrorAlert message={error} /> : null}
 
       {resources.members.length === 0 ? (
-        <section className="page-card">
-          <h2>No assigned tasks</h2>
-          <p className="page-header__subtitle">
-            Assign tasks in event workspaces to see team load here.
-          </p>
-        </section>
+        <PageCard>
+          <Title level={4}>No assigned tasks</Title>
+          <SubtleText>Assign tasks in event workspaces to see team load here.</SubtleText>
+        </PageCard>
       ) : (
-        <ul className="directory-list">
-          {resources.members.map((member) => (
-            <li key={member.userId} className="directory-list__item page-card">
-              <button type="button" onClick={() => void handleSelectMember(member)}>
-                <strong>{member.displayName}</strong>
-              </button>
-              <p>
-                {member.totalOpenTasks} open task{member.totalOpenTasks === 1 ? '' : 's'}
-                {member.overCommitted ? (
-                  <span className="form-error"> · Over-committed</span>
-                ) : null}
-              </p>
-              <ul>
-                {member.events.map((event) => (
-                  <li key={`${member.userId}-${event.eventId}`}>
-                    <Link to={eventWorkspacePath(event.eventId)}>{event.eventTitle}</Link> ·{' '}
-                    {event.openTaskCount} open
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
+        <List
+          grid={{ gutter: 16, xs: 1, sm: 1, md: 2, lg: 2 }}
+          dataSource={resources.members}
+          renderItem={(member) => (
+            <List.Item>
+              <Card>
+                <Button type="link" style={{ padding: 0, height: 'auto' }} onClick={() => void handleSelectMember(member)}>
+                  <Text strong>{member.displayName}</Text>
+                </Button>
+                <p>
+                  {member.totalOpenTasks} open task{member.totalOpenTasks === 1 ? '' : 's'}
+                  {member.overCommitted ? <Tag color="error">Over-committed</Tag> : null}
+                </p>
+                <List
+                  size="small"
+                  dataSource={member.events}
+                  renderItem={(event) => (
+                    <List.Item>
+                      <Link to={eventWorkspacePath(event.eventId)}>{event.eventTitle}</Link> ·{' '}
+                      {event.openTaskCount} open
+                    </List.Item>
+                  )}
+                />
+              </Card>
+            </List.Item>
+          )}
+        />
       )}
 
       {selectedMember ? (
-        <section className="page-card">
-          <h2>{selectedMember.displayName}&apos;s assigned tasks</h2>
+        <PageCard title={`${selectedMember.displayName}'s assigned tasks`}>
           {tasksLoading ? (
-            <p>Loading tasks…</p>
+            <Spin tip="Loading tasks…" />
           ) : memberTasks.length === 0 ? (
-            <p className="page-header__subtitle">No open assigned tasks.</p>
+            <SubtleText>No open assigned tasks.</SubtleText>
           ) : (
-            <ul className="directory-list">
-              {memberTasks.map((task) => (
-                <li key={task.id} className="directory-list__item">
-                  <Link to={eventWorkspacePath(task.eventId)}>
-                    <strong>{task.title}</strong>
-                  </Link>
-                  <p className="page-header__subtitle">
-                    {task.eventTitle} · {task.status.replaceAll('_', ' ')} · due{' '}
-                    {formatDate(task.dueDate)}
-                    {task.overdue ? ' · overdue' : ''}
-                  </p>
-                </li>
-              ))}
-            </ul>
+            <List
+              dataSource={memberTasks}
+              renderItem={(task) => (
+                <List.Item>
+                  <Space direction="vertical" size={0}>
+                    <Link to={eventWorkspacePath(task.eventId)}>
+                      <Text strong>{task.title}</Text>
+                    </Link>
+                    <SubtleText>
+                      {task.eventTitle} · {task.status.replaceAll('_', ' ')} · due{' '}
+                      {formatDate(task.dueDate)}
+                      {task.overdue ? ' · overdue' : ''}
+                    </SubtleText>
+                  </Space>
+                </List.Item>
+              )}
+            />
           )}
-        </section>
+        </PageCard>
       ) : null}
-    </section>
+    </PageContainer>
   );
 }

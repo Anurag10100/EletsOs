@@ -1,5 +1,12 @@
+import { Button, Spin, Table } from 'antd';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
+import {
+  ErrorAlert,
+  PageCard,
+  PageContainer,
+  PageHeaderBlock,
+} from '../components/pageLayout';
 import {
   listSignalSources,
   updateSignalSource,
@@ -48,62 +55,62 @@ export function SignalSourcesSettingsPage() {
 
   if (user?.role !== 'admin') {
     return (
-      <section className="page-card">
-        <h1>Signal Sources</h1>
-        <p>Admin access is required to configure opportunity signal sources.</p>
-      </section>
+      <PageContainer>
+        <PageCard>
+          <PageHeaderBlock title="Signal Sources" />
+          <p>Admin access is required to configure opportunity signal sources.</p>
+        </PageCard>
+      </PageContainer>
     );
   }
 
   return (
-    <section className="page-card">
-      <header className="page-header">
-        <div>
-          <h1>Signal Sources</h1>
-          <p className="page-header__subtitle">
-            Enable or disable external sources monitored by the Opportunity Engine.
-          </p>
-        </div>
-      </header>
+    <PageContainer>
+      <PageCard>
+        <PageHeaderBlock
+          title="Signal Sources"
+          subtitle="Enable or disable external sources monitored by the Opportunity Engine."
+        />
 
-      {loading ? <p>Loading signal sources…</p> : null}
-      {error ? <p className="form-error">{error}</p> : null}
+        {loading ? <Spin tip="Loading signal sources…" style={{ marginTop: 16 }} /> : null}
+        {error ? <ErrorAlert message={error} /> : null}
 
-      {!loading && sources.length > 0 ? (
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Source</th>
-                <th>Enabled</th>
-                <th>Health</th>
-                <th>Last fetched</th>
-                <th>Last error</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sources.map((source) => (
-                <tr key={source.id}>
-                  <td>{source.displayName}</td>
-                  <td>
-                    <button
-                      type="button"
-                      className="button button--ghost"
-                      disabled={savingId === source.id}
-                      onClick={() => void toggleSource(source)}
-                    >
-                      {source.enabled ? 'Enabled' : 'Disabled'}
-                    </button>
-                  </td>
-                  <td>{source.healthy ? 'Healthy' : 'Needs attention'}</td>
-                  <td>{formatTimestamp(source.lastFetchedAt)}</td>
-                  <td>{source.lastError ?? '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
-    </section>
+        {!loading && sources.length > 0 ? (
+          <Table
+            style={{ marginTop: 16 }}
+            rowKey="id"
+            dataSource={sources}
+            pagination={false}
+            columns={[
+              { title: 'Source', dataIndex: 'displayName' },
+              {
+                title: 'Enabled',
+                render: (_, source) => (
+                  <Button
+                    type="link"
+                    disabled={savingId === source.id}
+                    onClick={() => void toggleSource(source)}
+                  >
+                    {source.enabled ? 'Enabled' : 'Disabled'}
+                  </Button>
+                ),
+              },
+              {
+                title: 'Health',
+                render: (_, source) => (source.healthy ? 'Healthy' : 'Needs attention'),
+              },
+              {
+                title: 'Last fetched',
+                render: (_, source) => formatTimestamp(source.lastFetchedAt),
+              },
+              {
+                title: 'Last error',
+                render: (_, source) => source.lastError ?? '—',
+              },
+            ]}
+          />
+        ) : null}
+      </PageCard>
+    </PageContainer>
   );
 }

@@ -1,3 +1,20 @@
+import {
+  Alert,
+  Button,
+  Card,
+  Col,
+  Descriptions,
+  Empty,
+  Form,
+  List,
+  Row,
+  Select,
+  Space,
+  Spin,
+  Tag,
+  Typography,
+  message,
+} from 'antd';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
@@ -10,6 +27,8 @@ import {
 import type { DuplicateCandidate, FieldSource } from '../graph/types';
 import { entityProfilePath } from '../graph/types';
 import { paths } from '../routes/paths';
+
+const { Title, Text } = Typography;
 
 const PERSON_FIELDS = ['name', 'email', 'title'] as const;
 const ORG_FIELDS = ['name', 'website', 'sector'] as const;
@@ -28,35 +47,47 @@ function DuplicatesQueue() {
   }, []);
 
   if (loading) {
-    return <p className="page__meta">Loading duplicates queue…</p>;
+    return <Spin tip="Loading duplicates queue…" />;
   }
 
   return (
-    <section className="page duplicates-page">
-      <h1>Duplicate Review Queue</h1>
-      <p className="page__meta">Review potential duplicate records before merging.</p>
-      {error ? <p className="directory-error">{error}</p> : null}
+    <Space direction="vertical" size="large" style={{ width: '100%' }}>
+      <div>
+        <Title level={2} style={{ marginTop: 0 }}>
+          Duplicate Review Queue
+        </Title>
+        <Text type="secondary">Review potential duplicate records before merging.</Text>
+      </div>
+      {error ? <Alert type="error" message={error} showIcon /> : null}
       {candidates.length === 0 ? (
-        <p className="page__meta">No pending duplicates. The graph looks clean.</p>
+        <Empty description="No pending duplicates. The graph looks clean." />
       ) : (
-        <ul className="directory-results__list">
-          {candidates.map((candidate) => (
-            <li key={candidate.id} className="directory-results__item">
-              <strong>{candidate.entityType}</strong>
-              <p>
-                {candidate.nodeIdA} ↔ {candidate.nodeIdB}
-              </p>
-              {candidate.matchScore ? (
-                <p className="page__meta">Match score: {candidate.matchScore.toFixed(2)}</p>
-              ) : null}
-              <button type="button" onClick={() => navigate(`/duplicates/${candidate.id}`)}>
-                Review pair
-              </button>
-            </li>
-          ))}
-        </ul>
+        <List
+          dataSource={candidates}
+          renderItem={(candidate) => (
+            <List.Item
+              actions={[
+                <Button key="review" type="link" onClick={() => navigate(`/duplicates/${candidate.id}`)}>
+                  Review pair
+                </Button>,
+              ]}
+            >
+              <List.Item.Meta
+                title={<Tag>{candidate.entityType}</Tag>}
+                description={
+                  <>
+                    {candidate.nodeIdA} ↔ {candidate.nodeIdB}
+                    {candidate.matchScore ? (
+                      <Text type="secondary"> · Match score: {candidate.matchScore.toFixed(2)}</Text>
+                    ) : null}
+                  </>
+                }
+              />
+            </List.Item>
+          )}
+        />
       )}
-    </section>
+    </Space>
   );
 }
 
@@ -69,7 +100,6 @@ function DuplicateReview() {
   const [survivingNodeId, setSurvivingNodeId] = useState('');
   const [fieldSources, setFieldSources] = useState<Record<string, FieldSource>>({});
   const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (!id) {
@@ -95,7 +125,7 @@ function DuplicateReview() {
   }
 
   if (!comparison) {
-    return <p className="page__meta">{error ?? 'Loading comparison…'}</p>;
+    return error ? <Alert type="error" message={error} showIcon /> : <Spin tip="Loading comparison…" />;
   }
 
   const fields =
@@ -108,7 +138,7 @@ function DuplicateReview() {
         survivingNodeId,
         fieldSources,
       });
-      setMessage('Records merged successfully.');
+      message.success('Records merged successfully.');
       navigate(entityProfilePath(result.node.entityType, result.survivingNodeId));
     } catch {
       setError('Merge failed.');
@@ -125,76 +155,80 @@ function DuplicateReview() {
     }
   }
 
-  return (
-    <section className="page duplicates-page">
-      <p className="page__meta">
-        <Link to={paths.duplicates}>Duplicates</Link> / Review
-      </p>
-      <h1>Review duplicate pair</h1>
-      <p className="page__meta">{comparison.candidate.entityType} records</p>
+  const nodeAItems = Object.entries(comparison.comparison.nodeA.properties)
+    .filter(([, value]) => value)
+    .map(([key, value]) => ({ key, label: key, children: value }));
+  const nodeBItems = Object.entries(comparison.comparison.nodeB.properties)
+    .filter(([, value]) => value)
+    .map(([key, value]) => ({ key, label: key, children: value }));
 
-      <div className="duplicate-compare">
-        <article className="directory-card">
-          <h2>Record A</h2>
-          <p>{comparison.comparison.nodeA.name}</p>
-          {Object.entries(comparison.comparison.nodeA.properties).map(([key, value]) =>
-            value ? (
-              <p key={key}>
-                {key}: {value}
-              </p>
-            ) : null
-          )}
-        </article>
-        <article className="directory-card">
-          <h2>Record B</h2>
-          <p>{comparison.comparison.nodeB.name}</p>
-          {Object.entries(comparison.comparison.nodeB.properties).map(([key, value]) =>
-            value ? (
-              <p key={key}>
-                {key}: {value}
-              </p>
-            ) : null
-          )}
-        </article>
+  return (
+    <Space direction="vertical" size="large" style={{ width: '100%' }}>
+      <div>
+        <Text type="secondary">
+          <Link to={paths.duplicates}>Duplicates</Link> / Review
+        </Text>
+        <Title level={2} style={{ marginTop: 8, marginBottom: 0 }}>
+          Review duplicate pair
+        </Title>
+        <Text type="secondary">{comparison.candidate.entityType} records</Text>
       </div>
 
-      <section className="entity-profile__section">
-        <h2>Merge options</h2>
-        <label>
-          Surviving record
-          <select value={survivingNodeId} onChange={(event) => setSurvivingNodeId(event.target.value)}>
-            <option value={comparison.candidate.nodeIdA}>Record A</option>
-            <option value={comparison.candidate.nodeIdB}>Record B</option>
-          </select>
-        </label>
-        {fields.map((field) => (
-          <label key={field}>
-            {field} from
-            <select
-              value={fieldSources[field] ?? 'a'}
-              onChange={(event) =>
-                setFieldSources((current) => ({
-                  ...current,
-                  [field]: event.target.value as FieldSource,
-                }))
-              }
-            >
-              <option value="a">Record A</option>
-              <option value="b">Record B</option>
-            </select>
-          </label>
-        ))}
-        <button type="button" onClick={() => void handleMerge()}>
-          Merge records
-        </button>
-        <button type="button" onClick={() => void handleDismiss()}>
-          Dismiss suggestion
-        </button>
-      </section>
+      <Row gutter={16}>
+        <Col xs={24} md={12}>
+          <Card title="Record A">
+            <Title level={5}>{comparison.comparison.nodeA.name}</Title>
+            <Descriptions column={1} size="small" items={nodeAItems} />
+          </Card>
+        </Col>
+        <Col xs={24} md={12}>
+          <Card title="Record B">
+            <Title level={5}>{comparison.comparison.nodeB.name}</Title>
+            <Descriptions column={1} size="small" items={nodeBItems} />
+          </Card>
+        </Col>
+      </Row>
 
-      {message ? <p className="directory-message">{message}</p> : null}
-      {error ? <p className="directory-error">{error}</p> : null}
-    </section>
+      <Card title="Merge options">
+        <Form layout="vertical">
+          <Form.Item label="Surviving record">
+            <Select
+              value={survivingNodeId}
+              onChange={setSurvivingNodeId}
+              options={[
+                { value: comparison.candidate.nodeIdA, label: 'Record A' },
+                { value: comparison.candidate.nodeIdB, label: 'Record B' },
+              ]}
+            />
+          </Form.Item>
+          {fields.map((field) => (
+            <Form.Item key={field} label={`${field} from`}>
+              <Select
+                value={fieldSources[field] ?? 'a'}
+                onChange={(value) =>
+                  setFieldSources((current) => ({
+                    ...current,
+                    [field]: value as FieldSource,
+                  }))
+                }
+                options={[
+                  { value: 'a', label: 'Record A' },
+                  { value: 'b', label: 'Record B' },
+                ]}
+              />
+            </Form.Item>
+          ))}
+          <Space>
+            <Button type="primary" onClick={() => void handleMerge()}>
+              Merge records
+            </Button>
+            <Button onClick={() => void handleDismiss()}>Dismiss suggestion</Button>
+          </Space>
+        </Form>
+      </Card>
+
+      {error ? <Alert type="error" message={error} showIcon /> : null}
+    </Space>
   );
 }
 
@@ -206,10 +240,12 @@ export function DuplicatesPage() {
 
   if (!canReview) {
     return (
-      <section className="page">
-        <h1>Access denied</h1>
-        <p className="page__meta">Duplicate merge requires manager or admin permissions.</p>
-      </section>
+      <Alert
+        type="error"
+        message="Access denied"
+        description="Duplicate merge requires manager or admin permissions."
+        showIcon
+      />
     );
   }
 

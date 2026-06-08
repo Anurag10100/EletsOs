@@ -1,13 +1,18 @@
+import { Button, Typography } from 'antd';
 import { Link } from 'react-router-dom';
 import { paths } from '../routes/paths';
+
+const { Title, Paragraph } = Typography;
 
 /** Fallback for unknown client-side routes (nginx serves index.html for all paths). */
 export function NotFoundPage() {
   return (
-    <section className="page">
-      <h1>Page not found</h1>
-      <p>The page you requested does not exist.</p>
-      <Link to={paths.home}>Return home</Link>
-    </section>
+    <div>
+      <Title level={2}>Page not found</Title>
+      <Paragraph>The page you requested does not exist.</Paragraph>
+      <Link to={paths.home}>
+        <Button type="link">Return home</Button>
+      </Link>
+    </div>
   );
 }

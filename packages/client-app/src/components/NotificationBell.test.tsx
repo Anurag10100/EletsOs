@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { NotificationBell } from './NotificationBell';
+import { renderWithAntd } from '../test/renderWithRouter';
 
 vi.mock('../notifications/NotificationContext', () => ({
   useNotifications: () => ({
@@ -25,7 +26,7 @@ vi.mock('../notifications/NotificationContext', () => ({
 
 describe('NotificationBell', () => {
   it('shows unread badge and notification panel', async () => {
-    render(
+    renderWithAntd(
       <MemoryRouter>
         <NotificationBell />
       </MemoryRouter>

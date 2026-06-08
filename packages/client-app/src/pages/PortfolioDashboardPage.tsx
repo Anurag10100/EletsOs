@@ -1,6 +1,13 @@
+import { Alert, Button, Card, List, Space, Spin, Tag, Typography } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
-import { useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import {
+  ErrorAlert,
+  PageCard,
+  PageContainer,
+  PageHeaderBlock,
+  SubtleText,
+} from '../components/pageLayout';
 import {
   actOnRecommendation,
   dismissRecommendation,
@@ -12,6 +19,8 @@ import {
 import { useBriefingLiveRefresh } from '../portfolio/useBriefingLiveRefresh';
 import { usePortfolioLiveRefresh } from '../portfolio/usePortfolioLiveRefresh';
 import { eventDraftPath, eventWorkspacePath, paths } from '../routes/paths';
+
+const { Text, Paragraph } = Typography;
 
 function formatAmount(value: number | null): string {
   if (value === null || !Number.isFinite(value)) {
@@ -25,6 +34,24 @@ function formatDate(value: string | null): string {
     return 'Date TBC';
   }
   return new Date(`${value}T00:00:00`).toLocaleDateString();
+}
+
+function PortfolioNav() {
+  return (
+    <nav aria-label="Portfolio views">
+      <Space wrap>
+        <NavLink to={paths.portfolio}>
+          {({ isActive }) => <Button type={isActive ? 'primary' : 'default'}>Dashboard</Button>}
+        </NavLink>
+        <NavLink to={paths.portfolioResources}>
+          {({ isActive }) => <Button type={isActive ? 'primary' : 'default'}>Resource allocation</Button>}
+        </NavLink>
+        <NavLink to={paths.briefings}>
+          {({ isActive }) => <Button type={isActive ? 'primary' : 'default'}>Briefings</Button>}
+        </NavLink>
+      </Space>
+    </nav>
+  );
 }
 
 /** Portfolio dashboard — active events with pipeline, tasks, and risk indicators. */
@@ -76,123 +103,115 @@ export function PortfolioDashboardPage() {
   }
 
   if (loading) {
-    return <p>Loading portfolio dashboard…</p>;
+    return <Spin tip="Loading portfolio dashboard…" />;
   }
 
   if (!dashboard) {
     return (
-      <section className="page-card">
-        <p className="form-error">{error ?? 'Portfolio dashboard unavailable.'}</p>
-      </section>
+      <PageContainer>
+        <PageCard>
+          <ErrorAlert message={error ?? 'Portfolio dashboard unavailable.'} />
+        </PageCard>
+      </PageContainer>
     );
   }
 
   return (
-    <section>
-      <header className="page-header">
-        <h1>Portfolio dashboard</h1>
-        <p className="page-header__subtitle">
-          Last refreshed {new Date(dashboard.refreshedAt).toLocaleString()}
-        </p>
-        <nav className="app-nav" aria-label="Portfolio views">
-          <NavLink to={paths.portfolio} className="app-nav__link" end>
-            Dashboard
-          </NavLink>
-          <NavLink to={paths.portfolioResources} className="app-nav__link">
-            Resource allocation
-          </NavLink>
-          <NavLink to={paths.briefings} className="app-nav__link">
-            Briefings
-          </NavLink>
-        </nav>
-      </header>
+    <PageContainer>
+      <PageHeaderBlock
+        title="Portfolio dashboard"
+        subtitle={`Last refreshed ${new Date(dashboard.refreshedAt).toLocaleString()}`}
+      />
+      <PortfolioNav />
 
       {recommendations.length > 0 ? (
-        <section className="page-card">
-          <h2>Strategic recommendations</h2>
-          <ul className="directory-list">
-            {recommendations.map((recommendation) => (
-              <li key={recommendation.id} className="directory-list__item">
-                <strong>{recommendation.title}</strong>
-                {recommendation.rationale ? (
-                  <p className="page-header__subtitle">{recommendation.rationale}</p>
-                ) : null}
-                <pre>{JSON.stringify(recommendation.supportingData, null, 2)}</pre>
-                <button type="button" onClick={() => void handleActOnRecommendation(recommendation.id)}>
-                  Act on recommendation
-                </button>
-                {dismissConfirm === recommendation.id ? (
-                  <>
-                    <p>Dismiss this recommendation?</p>
-                    <button
-                      type="button"
-                      onClick={() => void handleDismissRecommendation(recommendation.id)}
-                    >
-                      Confirm dismiss
-                    </button>
-                    <button type="button" onClick={() => setDismissConfirm(null)}>
-                      Cancel
-                    </button>
-                  </>
-                ) : (
-                  <button type="button" onClick={() => setDismissConfirm(recommendation.id)}>
-                    Dismiss
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
+        <PageCard title="Strategic recommendations">
+          <List
+            dataSource={recommendations}
+            renderItem={(recommendation) => (
+              <List.Item>
+                <Space direction="vertical" align="start" style={{ width: '100%' }}>
+                  <Text strong>{recommendation.title}</Text>
+                  {recommendation.rationale ? <SubtleText>{recommendation.rationale}</SubtleText> : null}
+                  <Paragraph
+                    style={{ fontFamily: 'monospace', marginBottom: 0 }}
+                    copyable
+                  >
+                    {JSON.stringify(recommendation.supportingData, null, 2)}
+                  </Paragraph>
+                  <Space>
+                    <Button onClick={() => void handleActOnRecommendation(recommendation.id)}>
+                      Act on recommendation
+                    </Button>
+                    {dismissConfirm === recommendation.id ? (
+                      <>
+                        <Text>Dismiss this recommendation?</Text>
+                        <Button onClick={() => void handleDismissRecommendation(recommendation.id)}>
+                          Confirm dismiss
+                        </Button>
+                        <Button onClick={() => setDismissConfirm(null)}>Cancel</Button>
+                      </>
+                    ) : (
+                      <Button onClick={() => setDismissConfirm(recommendation.id)}>Dismiss</Button>
+                    )}
+                  </Space>
+                </Space>
+              </List.Item>
+            )}
+          />
+        </PageCard>
       ) : null}
 
-      {error ? <p className="form-error">{error}</p> : null}
+      {error ? <ErrorAlert message={error} /> : null}
 
       {dashboard.events.length === 0 ? (
-        <section className="page-card">
-          <h2>No active events</h2>
-          <p className="page-header__subtitle">
-            Activate an event draft to see it on the portfolio dashboard.
-          </p>
-        </section>
+        <PageCard>
+          <Typography.Title level={4}>No active events</Typography.Title>
+          <SubtleText>Activate an event draft to see it on the portfolio dashboard.</SubtleText>
+        </PageCard>
       ) : (
-        <ul className="directory-list">
-          {dashboard.events.map((event) => (
-            <li key={event.eventId} className="directory-list__item page-card">
-              <div>
-                <Link to={eventWorkspacePath(event.eventId)}>
-                  <strong>{event.title}</strong>
-                </Link>
-                <p className="page-header__subtitle">{formatDate(event.eventDate)}</p>
-              </div>
-              <p>
-                Tasks {event.taskCompletionPercent}% ({event.tasksCompleted}/{event.tasksTotal})
-              </p>
-              <p>
-                Pipeline {formatAmount(event.weightedForecast)}
-                {event.revenueTarget !== null ? (
-                  <>
-                    {' '}
-                    / target {formatAmount(event.revenueTarget)}
-                    {event.pipelinePercent !== null ? ` (${event.pipelinePercent}%)` : null}
-                  </>
-                ) : null}
-              </p>
-              {event.activeRiskFlags > 0 ? (
-                <p className="form-error">
-                  {event.activeRiskFlags} active risk flag
-                  {event.activeRiskFlags === 1 ? '' : 's'}
-                  {event.highestRiskSeverity ? ` · ${event.highestRiskSeverity} severity` : ''}
-                </p>
-              ) : (
-                <p className="page-header__subtitle">No active risk flags</p>
-              )}
-              {event.atRiskRevenue ? (
-                <p className="form-error">Revenue forecast below target threshold</p>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+        <List
+          grid={{ gutter: 16, xs: 1, sm: 1, md: 1, lg: 1, xl: 1, xxl: 1 }}
+          dataSource={dashboard.events}
+          renderItem={(event) => (
+            <List.Item>
+              <Card>
+                <Space direction="vertical" align="start">
+                  <Link to={eventWorkspacePath(event.eventId)}>
+                    <Text strong>{event.title}</Text>
+                  </Link>
+                  <SubtleText>{formatDate(event.eventDate)}</SubtleText>
+                  <Text>
+                    Tasks {event.taskCompletionPercent}% ({event.tasksCompleted}/{event.tasksTotal})
+                  </Text>
+                  <Text>
+                    Pipeline {formatAmount(event.weightedForecast)}
+                    {event.revenueTarget !== null ? (
+                      <>
+                        {' '}
+                        / target {formatAmount(event.revenueTarget)}
+                        {event.pipelinePercent !== null ? ` (${event.pipelinePercent}%)` : null}
+                      </>
+                    ) : null}
+                  </Text>
+                  {event.activeRiskFlags > 0 ? (
+                    <Alert
+                      type="error"
+                      message={`${event.activeRiskFlags} active risk flag${event.activeRiskFlags === 1 ? '' : 's'}${event.highestRiskSeverity ? ` · ${event.highestRiskSeverity} severity` : ''}`}
+                      showIcon
+                    />
+                  ) : (
+                    <SubtleText>No active risk flags</SubtleText>
+                  )}
+                  {event.atRiskRevenue ? (
+                    <Tag color="error">Revenue forecast below target threshold</Tag>
+                  ) : null}
+                </Space>
+              </Card>
+            </List.Item>
+          )}
+        />
       )}
-    </section>
+    </PageContainer>
   );
 }

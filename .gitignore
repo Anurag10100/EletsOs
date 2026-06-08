@@ -30,6 +30,9 @@ coverage/
 # Runtime uploads
 uploads/
 
+# Celery beat schedule (local runtime)
+packages/ai-agent-service/celerybeat-schedule-*
+
 # Logs
 *.log
 npm-debug.log*
