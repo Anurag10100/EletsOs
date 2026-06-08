@@ -1,0 +1,8 @@
+**/dist/**
+**/build/**
+**/node_modules/**
+**/coverage/**
+packages/ai-agent-service/**
+.sw-factory/**
+.agents/**
+package-lock.json

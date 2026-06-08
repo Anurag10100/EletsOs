@@ -1,0 +1,186 @@
+name: eletsos
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: eletsos
+      POSTGRES_PASSWORD: eletsos
+      POSTGRES_DB: eletsos
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U eletsos -d eletsos']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  neo4j:
+    image: neo4j:5-community
+    environment:
+      NEO4J_AUTH: neo4j/eletsos_dev_password
+      NEO4J_PLUGINS: '["apoc"]'
+    ports:
+      - '7474:7474'
+      - '7687:7687'
+    volumes:
+      - neo4j-data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:7474 || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  db-migrate:
+    build:
+      context: .
+      dockerfile: packages/database/Dockerfile
+    env_file:
+      - packages/database/.env.example
+    environment:
+      DATABASE_URL: postgresql://eletsos:eletsos@postgres:5432/eletsos
+      NEO4J_URI: bolt://neo4j:7687
+      REDIS_URL: redis://redis:6379/0
+      REDIS_CACHE_URL: redis://redis:6379/1
+    restart: 'no'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
+
+  api-server:
+    build:
+      context: .
+      dockerfile: packages/api-server/Dockerfile
+    env_file:
+      - packages/api-server/.env.example
+    environment:
+      DATABASE_URL: postgresql://eletsos:eletsos@postgres:5432/eletsos
+      NEO4J_URI: bolt://neo4j:7687
+      REDIS_URL: redis://redis:6379/0
+      REDIS_CACHE_URL: redis://redis:6379/1
+      AI_AGENT_SERVICE_URL: http://ai-agent-service:8000
+    ports:
+      - '4000:4000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      db-migrate:
+        condition: service_completed_successfully
+
+  client-app:
+    build:
+      context: .
+      dockerfile: packages/client-app/Dockerfile
+    ports:
+      - '5173:80'
+    depends_on:
+      - api-server
+
+  ai-agent-service:
+    build:
+      context: .
+      dockerfile: packages/ai-agent-service/Dockerfile
+    env_file:
+      - packages/ai-agent-service/.env.example
+    environment:
+      DATABASE_URL: postgresql://eletsos:eletsos@postgres:5432/eletsos
+      DATABASE_READ_URL: postgresql://eletsos:eletsos@postgres:5432/eletsos
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - '8000:8000'
+    healthcheck:
+      test: ['CMD-SHELL', 'python -c "import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8000/health\")"']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      db-migrate:
+        condition: service_completed_successfully
+
+  ai-agent-worker:
+    build:
+      context: .
+      dockerfile: packages/ai-agent-service/Dockerfile
+    command: ['celery', '-A', 'app.worker.celery_app', 'worker', '--loglevel=info']
+    env_file:
+      - packages/ai-agent-service/.env.example
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      DATABASE_URL: postgresql://eletsos:eletsos@postgres:5432/eletsos
+      DATABASE_READ_URL: postgresql://eletsos:eletsos@postgres:5432/eletsos
+      API_SERVER_INTERNAL_URL: http://api-server:4000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      api-server:
+        condition: service_started
+
+  ai-agent-beat:
+    build:
+      context: .
+      dockerfile: packages/ai-agent-service/Dockerfile
+    command: ['celery', '-A', 'app.worker.celery_app', 'beat', '--loglevel=info']
+    env_file:
+      - packages/ai-agent-service/.env.example
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      DATABASE_READ_URL: postgresql://eletsos:eletsos@postgres:5432/eletsos
+      API_SERVER_INTERNAL_URL: http://api-server:4000
+    depends_on:
+      redis:
+        condition: service_healthy
+      ai-agent-worker:
+        condition: service_started
+
+  integration-worker:
+    build:
+      context: .
+      dockerfile: packages/integration-worker/Dockerfile
+    env_file:
+      - packages/integration-worker/.env.example
+    environment:
+      DATABASE_URL: postgresql://eletsos:eletsos@postgres:5432/eletsos
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - '4100:4100'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      db-migrate:
+        condition: service_completed_successfully
+
+volumes:
+  postgres-data:
+  neo4j-data:
+  redis-data:
